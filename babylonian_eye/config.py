@@ -1,5 +1,4 @@
-"""
-Конфигурация приложения: чтение и запись `config.toml`, шифрование ключа LLM.
+"""Конфигурация приложения: чтение и запись `config.toml`, шифрование ключа LLM.
 
 Ключ LLM хранится в `config.toml` только в зашифрованном Windows DPAPI виде
 (`llm_api_key_encrypted`). В памяти ключ находится в открытом виде в поле
@@ -19,6 +18,7 @@ from pathlib import Path
 import tomli_w
 
 from babylonian_eye.paths import get_config_path
+
 
 logger = logging.getLogger(__name__)
 

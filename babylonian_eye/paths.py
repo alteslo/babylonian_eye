@@ -10,6 +10,7 @@ import os
 import sys
 from pathlib import Path
 
+
 ENV_HOME = "BABYLONIAN_EYE_HOME"
 CONFIG_FILENAME = "config.toml"
 CACHE_DIRNAME = "cache"

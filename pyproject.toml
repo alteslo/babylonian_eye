@@ -20,3 +20,22 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
+
+[tool.ruff]
+line-length = 180
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "D", "UP", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["babylonian_eye"]
+lines-after-imports = 2
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
