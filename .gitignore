@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# babylonian_eye runtime files
+/config.toml
+/cache/
+
+/agent
+AGENTS.md
