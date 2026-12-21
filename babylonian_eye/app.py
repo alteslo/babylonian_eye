@@ -8,6 +8,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
 from babylonian_eye.config import ConfigError, load_or_create_config
+from babylonian_eye.dpi import enable_per_monitor_dpi_awareness
 from babylonian_eye.logging_setup import setup_logging
 from babylonian_eye.single_instance import SingleInstance
 
@@ -48,6 +49,7 @@ def _create_tray(app: QApplication) -> QSystemTrayIcon:
 
 def main() -> int:
     """Точка входа приложения."""
+    enable_per_monitor_dpi_awareness()
     setup_logging()
     logger.info("Запуск приложения")
     app = QApplication(sys.argv)
