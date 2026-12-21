@@ -1,17 +1,11 @@
-import os
 import time
 from dataclasses import dataclass
 
 import numpy as np
 import pytest
+from PIL import Image, ImageDraw, ImageFont
 
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
-from PySide6.QtCore import QRect, Qt  # noqa: E402
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter  # noqa: E402
-
-from babylonian_eye.ocr import (  # noqa: E402
+from babylonian_eye.ocr import (
     DEFAULT_MIN_CONFIDENCE,
     OcrEngine,
     TextBlock,
@@ -42,39 +36,20 @@ class _FakeEngine:
 
 
 @pytest.fixture(scope="module")
-def qapp() -> QGuiApplication:
-    app = QGuiApplication.instance()
-    if app is None:
-        app = QGuiApplication([])
-    return app
+def ocr_engine() -> OcrEngine:
+    return OcrEngine()
 
 
 def _render_card(lines: list[str], width: int = 600, height: int = 300) -> np.ndarray:
-    image = QImage(width, height, QImage.Format.Format_RGB888)
-    image.fill(QColor("white"))
-    painter = QPainter(image)
-    painter.setPen(QColor("black"))
-    font = QFont()
-    font.setPixelSize(32)
-    painter.setFont(font)
+    image = Image.new("RGB", (width, height), "white")
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(size=32)
     top = 20
     for line in lines:
-        painter.drawText(
-            QRect(20, top, width - 40, 60),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            line,
-        )
+        draw.text((20, top), line, fill="black", font=font)
         top += 80
-    painter.end()
-    stride = image.bytesPerLine()
-    array = np.frombuffer(image.constBits(), dtype=np.uint8).reshape(height, stride)
-    rgb = array[:, : width * 3].reshape(height, width, 3)
+    rgb = np.asarray(image)
     return np.ascontiguousarray(rgb[:, :, ::-1])
-
-
-@pytest.fixture(scope="module")
-def ocr_engine() -> OcrEngine:
-    return OcrEngine()
 
 
 def test_polygon_to_rect_rounds_outward_and_clamps() -> None:
@@ -140,12 +115,16 @@ def test_ocr_engine_uses_injected_engine() -> None:
     assert len(fake.calls) == 1
 
 
-def test_ocr_recognizes_synthetic_card_and_meets_time_budget(qapp: QGuiApplication, ocr_engine: OcrEngine) -> None:
+def test_ocr_recognizes_synthetic_card_and_meets_time_budget(ocr_engine: OcrEngine) -> None:
     image = _render_card(["Hello world", "Play a card from your hand"])
     ocr_engine.recognize(image)
-    started = time.perf_counter()
-    blocks = ocr_engine.recognize(image)
-    elapsed = time.perf_counter() - started
+    timings: list[float] = []
+    blocks = []
+    for _ in range(3):
+        started = time.perf_counter()
+        blocks = ocr_engine.recognize(image)
+        timings.append(time.perf_counter() - started)
+    elapsed = sorted(timings)[1]
 
     texts = [block.text.lower() for block in blocks]
     assert len(blocks) == 2
@@ -156,4 +135,5 @@ def test_ocr_recognizes_synthetic_card_and_meets_time_budget(qapp: QGuiApplicati
         left, top, right, bottom = block.rect
         assert 0 <= left < right <= image.shape[1]
         assert 0 <= top < bottom <= image.shape[0]
-    assert elapsed < 1.5, f"Распознавание заняло {elapsed:.3f} с"
+    details = ", ".join(f"{timing:.3f}" for timing in timings)
+    assert elapsed < 1.5, f"Медиана распознавания {elapsed:.3f} с, замеры: {details} с"
