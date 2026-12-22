@@ -68,12 +68,33 @@ def _create_tray_icon() -> QIcon:
     return QIcon(pixmap)
 
 
-def _create_tray(app: QApplication) -> QSystemTrayIcon:
+def _create_tray(
+    app: QApplication,
+    on_toggle_lens: object | None = None,
+    on_settings: object | None = None,
+) -> QSystemTrayIcon:
+    """Создать иконку в трее с меню: линза, настройки, выход.
+
+    Args:
+        app: Экземпляр `QApplication`.
+        on_toggle_lens: Обработчик пункта «Показать/скрыть линзу».
+        on_settings: Обработчик пункта «Настройки».
+
+    Returns:
+        Показанная иконка системного трея.
+    """
     tray = QSystemTrayIcon(_create_tray_icon(), app)
     tray.setToolTip("babylonian_eye")
     menu = QMenu()
+    toggle_action = menu.addAction("Показать/скрыть линзу")
+    if callable(on_toggle_lens):
+        toggle_action.triggered.connect(lambda _checked=False: on_toggle_lens())
+    settings_action = menu.addAction("Настройки")
+    if callable(on_settings):
+        settings_action.triggered.connect(lambda _checked=False: on_settings())
+    menu.addSeparator()
     quit_action = menu.addAction("Выход")
-    quit_action.triggered.connect(app.quit)
+    quit_action.triggered.connect(lambda _checked=False: app.quit())
     tray.setContextMenu(menu)
     if not QSystemTrayIcon.isSystemTrayAvailable():
         logger.warning("Системный трей недоступен")
@@ -152,12 +173,15 @@ def main() -> int:
     def save_geometry(x: int, y: int, width: int, height: int) -> None:
         save_lens_geometry(config, x, y, width, height)
 
+    def open_settings() -> None:
+        logger.info("Окно настроек будет подключено на этапе 6.3")
+
     lens.geometry_changed.connect(save_geometry)
     single.activation_requested.connect(activate_lens)
     app.aboutToQuit.connect(single.release)
     app.aboutToQuit.connect(lambda: save_geometry(lens.x(), lens.y(), lens.width(), lens.height()))
     app.aboutToQuit.connect(cache.close)
-    tray = _create_tray(app)
+    tray = _create_tray(app, on_toggle_lens=toggle_lens, on_settings=open_settings)
     logger.info("Приложение запущено в трее")
     result = app.exec()
     tray.hide()
