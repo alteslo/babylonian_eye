@@ -15,6 +15,7 @@ from babylonian_eye.dpi import enable_per_monitor_dpi_awareness
 from babylonian_eye.hotkeys import DEFAULT_HOTKEYS, HOTKEY_REFRESH, HOTKEY_REGION, HOTKEY_TOGGLE_LENS, HotkeyManager
 from babylonian_eye.lens import MIN_HEIGHT, MIN_WIDTH, LensWindow, TranslationPipeline, create_provider
 from babylonian_eye.logging_setup import setup_logging
+from babylonian_eye.region import RegionTranslationController, SelectionOverlay
 from babylonian_eye.settings_window import SettingsWindow
 from babylonian_eye.single_instance import SingleInstance
 
@@ -187,6 +188,19 @@ def main() -> int:
     pipeline = TranslationPipeline(cache, provider_factory=lambda: create_provider(config))
     lens = LensWindow(config, pipeline=pipeline)
     lens.hide()
+    selection_overlay = SelectionOverlay()
+    region_controller = RegionTranslationController(pipeline, selection_overlay)
+
+    def handle_region_status(status: str) -> None:
+        logger.info("Статус перевода области: %s", status)
+
+    def handle_region_result(result: object) -> None:
+        blocks = getattr(result, "blocks", ())
+        status = getattr(result, "status", "")
+        logger.info("Перевод области завершён: статус=%s, блоков=%s", status, len(blocks))
+
+    region_controller.status_changed.connect(handle_region_status)
+    region_controller.result_ready.connect(handle_region_result)
 
     def activate_lens() -> None:
         logger.info("Активация окна по запросу второго экземпляра")
@@ -206,7 +220,8 @@ def main() -> int:
         lens.trigger_translation()
 
     def start_region_translation() -> None:
-        logger.info("Хоткей выделения области нажат; режим будет подключён на этапе 7")
+        logger.info("Хоткей выделения области нажат")
+        region_controller.start_selection()
 
     hotkey_actions = {
         HOTKEY_TOGGLE_LENS: toggle_lens,
