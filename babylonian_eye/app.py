@@ -5,10 +5,11 @@ import sys
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from babylonian_eye.config import ConfigError, load_or_create_config
 from babylonian_eye.dpi import enable_per_monitor_dpi_awareness
+from babylonian_eye.lens import LensWindow
 from babylonian_eye.logging_setup import setup_logging
 from babylonian_eye.single_instance import SingleInstance
 
@@ -69,10 +70,7 @@ def main() -> int:
         single.release()
         return 1
 
-    lens = QWidget()
-    lens.setWindowTitle("babylonian_eye")
-    lens.resize(config.lens_width, config.lens_height)
-    lens.move(config.lens_x, config.lens_y)
+    lens = LensWindow(config)
     lens.hide()
 
     def activate_lens() -> None:
