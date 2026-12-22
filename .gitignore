@@ -226,7 +226,6 @@ __marimo__/
 /config.toml
 /cache/
 
-/agent
 AGENTS.md
 .vscode
 .codegraph/
