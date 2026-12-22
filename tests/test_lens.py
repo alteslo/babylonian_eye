@@ -6,12 +6,16 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt  # noqa: E402
+from PySide6.QtGui import QMouseEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from babylonian_eye.cache import CachedBlock  # noqa: E402
 from babylonian_eye.config import Config  # noqa: E402
 from babylonian_eye.lens import (  # noqa: E402
     BORDER_WIDTH,
+    MIN_HEIGHT,
+    MIN_WIDTH,
     STATUS_READY,
     STATUS_RECOGNIZING,
     TITLE_HEIGHT,
@@ -105,3 +109,85 @@ def test_lens_window_empty_blocks_clear_translation(qapp: QApplication) -> None:
 
     lens.set_translation(image, [])
     assert not lens.translation_visible
+
+
+def _mouse_event(kind: QEvent.Type, local: QPointF, global_pos: QPointF, button: Qt.MouseButton = Qt.MouseButton.LeftButton) -> QMouseEvent:
+    return QMouseEvent(kind, local, global_pos, button, button, Qt.KeyboardModifier.NoModifier)
+
+
+def test_hit_test_recognizes_frame_zones(qapp: QApplication) -> None:
+    lens = LensWindow(Config(lens_width=400, lens_height=300))
+
+    assert lens.hit_test(QPoint(2, 2)) == "resize_top_left"
+    assert lens.hit_test(QPoint(397, 2)) == "resize_top_right"
+    assert lens.hit_test(QPoint(2, 297)) == "resize_bottom_left"
+    assert lens.hit_test(QPoint(397, 297)) == "resize_bottom_right"
+    assert lens.hit_test(QPoint(200, 2)) == "resize_top"
+    assert lens.hit_test(QPoint(200, 297)) == "resize_bottom"
+    assert lens.hit_test(QPoint(2, 150)) == "resize_left"
+    assert lens.hit_test(QPoint(397, 150)) == "resize_right"
+    assert lens.hit_test(QPoint(200, BORDER_WIDTH + 5)) == "move"
+    assert lens.hit_test(QPoint(200, 150)) == "none"
+    assert lens.hit_test(QPoint(-1, 150)) == "none"
+    assert lens.hit_test(QPoint(200, 300)) == "none"
+
+
+def test_drag_title_bar_moves_window_and_emits_geometry(qapp: QApplication) -> None:
+    lens = LensWindow(Config(lens_x=25, lens_y=40, lens_width=400, lens_height=300))
+    emitted: list[tuple[int, int, int, int]] = []
+    lens.geometry_changed.connect(lambda x, y, w, h: emitted.append((x, y, w, h)))
+    local = QPointF(100, BORDER_WIDTH + 5)
+    global_start = lens.mapToGlobal(QPoint(100, BORDER_WIDTH + 5))
+
+    lens.mousePressEvent(_mouse_event(QEvent.Type.MouseButtonPress, local, QPointF(global_start)))
+    lens.mouseMoveEvent(_mouse_event(QEvent.Type.MouseMove, local, QPointF(global_start.x() + 30, global_start.y() + 20)))
+    lens.mouseReleaseEvent(_mouse_event(QEvent.Type.MouseButtonRelease, local, QPointF(global_start.x() + 30, global_start.y() + 20)))
+
+    assert (lens.x(), lens.y(), lens.width(), lens.height()) == (55, 60, 400, 300)
+    assert emitted == [(55, 60, 400, 300)]
+
+
+def test_drag_bottom_right_resizes_window(qapp: QApplication) -> None:
+    lens = LensWindow(Config(lens_x=10, lens_y=20, lens_width=400, lens_height=300))
+    local = QPointF(398, 298)
+    global_start = lens.mapToGlobal(QPoint(398, 298))
+
+    lens.mousePressEvent(_mouse_event(QEvent.Type.MouseButtonPress, local, QPointF(global_start)))
+    lens.mouseMoveEvent(_mouse_event(QEvent.Type.MouseMove, local, QPointF(global_start.x() + 50, global_start.y() + 30)))
+    lens.mouseReleaseEvent(_mouse_event(QEvent.Type.MouseButtonRelease, local, QPointF(global_start.x() + 50, global_start.y() + 30)))
+
+    assert (lens.x(), lens.y(), lens.width(), lens.height()) == (10, 20, 450, 330)
+
+
+def test_drag_top_left_respects_minimum_size(qapp: QApplication) -> None:
+    lens = LensWindow(Config(lens_x=10, lens_y=20, lens_width=400, lens_height=300))
+    local = QPointF(2, 2)
+    global_start = lens.mapToGlobal(QPoint(2, 2))
+
+    lens.mousePressEvent(_mouse_event(QEvent.Type.MouseButtonPress, local, QPointF(global_start)))
+    lens.mouseMoveEvent(_mouse_event(QEvent.Type.MouseMove, local, QPointF(global_start.x() + 1000, global_start.y() + 1000)))
+    lens.mouseReleaseEvent(_mouse_event(QEvent.Type.MouseButtonRelease, local, QPointF(global_start.x() + 1000, global_start.y() + 1000)))
+
+    assert (lens.width(), lens.height()) == (MIN_WIDTH, MIN_HEIGHT)
+    assert lens.x() == 10 + 400 - MIN_WIDTH
+    assert lens.y() == 20 + 300 - MIN_HEIGHT
+
+
+def test_click_through_only_inside_content_area(qapp: QApplication) -> None:
+    lens = LensWindow(Config(lens_x=50, lens_y=60, lens_width=400, lens_height=300))
+    content_global = lens.mapToGlobal(QPoint(200, 150))
+    border_global = lens.mapToGlobal(QPoint(2, 150))
+
+    lens._update_click_through_at(content_global)
+    assert lens.click_through
+
+    lens._update_click_through_at(border_global)
+    assert not lens.click_through
+
+    title_global = lens.mapToGlobal(QPoint(200, BORDER_WIDTH + 5))
+    lens._update_click_through_at(title_global)
+    assert not lens.click_through
+
+    outside_global = lens.mapToGlobal(QPoint(500, 150))
+    lens._update_click_through_at(outside_global)
+    assert not lens.click_through
