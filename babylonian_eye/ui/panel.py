@@ -107,7 +107,7 @@ class PanelWindow(QWidget):
             original = "\n".join(block.original for block in result.blocks)
             translation = "\n".join(block.translation for block in result.blocks)
         else:
-            original = ""
+            original = "\n".join(block.text for block in result.original_blocks)
             translation = ""
         self.set_content(original, translation, result.status)
         logger.info("Панель обновлена: статус=%s, блоков=%s", result.status, len(result.blocks))

@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from babylonian_eye.core.models import CachedBlock  # noqa: E402
+from babylonian_eye.core.models import CachedBlock, TextBlock  # noqa: E402
 from babylonian_eye.pipeline.pipeline import PipelineResult  # noqa: E402
 from babylonian_eye.pipeline.statuses import STATUS_AUTH, STATUS_NO_TEXT, STATUS_READY  # noqa: E402
 from babylonian_eye.ui.constants import PANEL_TITLE  # noqa: E402
@@ -73,6 +73,21 @@ def test_show_result_error_keeps_status_and_disables_copy(qapp: QApplication) ->
 
     assert panel.status == STATUS_AUTH
     assert panel.original_text == ""
+    assert panel.translation_text == ""
+    assert not panel.copy_button.isEnabled()
+
+
+def test_show_result_error_keeps_recognized_original(qapp: QApplication) -> None:
+    panel = PanelWindow()
+    original = (
+        TextBlock(rect=(0, 0, 10, 10), text="Hello"),
+        TextBlock(rect=(0, 10, 10, 20), text="World"),
+    )
+
+    panel.show_result(PipelineResult(status=STATUS_AUTH, original_blocks=original, error_kind="auth"))
+
+    assert panel.status == STATUS_AUTH
+    assert panel.original_text == "Hello\nWorld"
     assert panel.translation_text == ""
     assert not panel.copy_button.isEnabled()
 

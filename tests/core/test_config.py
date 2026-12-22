@@ -105,6 +105,34 @@ def test_invalid_encrypted_key_logged_and_ignored(tmp_path: Path, caplog: pytest
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="На Windows ключ шифруется")
+def test_load_substitutes_default_for_invalid_provider(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    config_path = tmp_path / "config.toml"
+    config_path.write_text('provider = "yandex"\n', encoding="utf-8")
+    with caplog.at_level(logging.ERROR, logger="babylonian_eye.core.config"):
+        config = load_config(config_path)
+    assert config.provider == "google"
+    assert "provider" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "default"),
+    [
+        ("dwell_ms", "0", 500),
+        ("dwell_ms", "-100", 500),
+        ("lens_width", "0", 400),
+        ("lens_height", "-5", 300),
+    ],
+)
+def test_load_substitutes_default_for_non_positive_values(tmp_path: Path, caplog: pytest.LogCaptureFixture, key: str, value: str, default: int) -> None:
+    config_path = tmp_path / "config.toml"
+    config_path.write_text(f"{key} = {value}\n", encoding="utf-8")
+    with caplog.at_level(logging.ERROR, logger="babylonian_eye.core.config"):
+        config = load_config(config_path)
+    assert getattr(config, key) == default
+    assert key in caplog.text
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="На Windows ключ шифруется")
 def test_save_with_key_fails_on_non_windows(tmp_path: Path) -> None:
     with pytest.raises(DPAPIError):
         save_config(Config(llm_api_key="secret"), tmp_path / "config.toml")

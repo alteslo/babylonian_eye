@@ -26,6 +26,8 @@ from babylonian_eye.core.constants import (
     DEFAULT_LLM_BASE_URL,
     DEFAULT_LLM_MODEL,
     DEFAULT_PROVIDER,
+    PROVIDER_GOOGLE,
+    PROVIDER_OPENAI_COMPAT,
 )
 from babylonian_eye.core.paths import get_config_path
 from babylonian_eye.platform.dpapi import DPAPIError, decrypt_api_key, encrypt_api_key
@@ -70,6 +72,14 @@ def _read_int(data: dict[str, object], key: str, default: int) -> int:
     return value
 
 
+def _validate_positive_int(data: dict[str, object], key: str, default: int) -> int:
+    value = _read_int(data, key, default)
+    if value <= 0:
+        logger.error("Некорректное значение %s=%r: требуется положительное целое число; используется значение по умолчанию %r", key, value, default)
+        return default
+    return value
+
+
 def load_config(path: Path | None = None) -> Config:
     """Прочитать `config.toml`. При отсутствии файла вернуть значения по умолчанию."""
     config_path = path or get_config_path()
@@ -88,19 +98,34 @@ def load_config(path: Path | None = None) -> Config:
         logger.warning("Не удалось расшифровать ключ LLM: %s", exc)
         api_key = ""
 
+    provider = _read_str(data, "provider", Config.provider)
+    if provider not in (PROVIDER_GOOGLE, PROVIDER_OPENAI_COMPAT):
+        logger.error(
+            "Некорректное значение provider=%r в %s: допустимо %s или %s; используется значение по умолчанию %r",
+            provider,
+            config_path,
+            PROVIDER_GOOGLE,
+            PROVIDER_OPENAI_COMPAT,
+            Config.provider,
+        )
+        provider = Config.provider
+    dwell_ms = _validate_positive_int(data, "dwell_ms", Config.dwell_ms)
+    lens_width = _validate_positive_int(data, "lens_width", Config.lens_width)
+    lens_height = _validate_positive_int(data, "lens_height", Config.lens_height)
+
     return Config(
-        provider=_read_str(data, "provider", Config.provider),
+        provider=provider,
         hotkey_toggle_lens=_read_str(data, "hotkey_toggle_lens", Config.hotkey_toggle_lens),
         hotkey_refresh=_read_str(data, "hotkey_refresh", Config.hotkey_refresh),
         hotkey_region=_read_str(data, "hotkey_region", Config.hotkey_region),
-        dwell_ms=_read_int(data, "dwell_ms", Config.dwell_ms),
+        dwell_ms=dwell_ms,
         llm_base_url=_read_str(data, "llm_base_url", Config.llm_base_url),
         llm_model=_read_str(data, "llm_model", Config.llm_model),
         llm_api_key=api_key,
         lens_x=_read_int(data, "lens_x", Config.lens_x),
         lens_y=_read_int(data, "lens_y", Config.lens_y),
-        lens_width=_read_int(data, "lens_width", Config.lens_width),
-        lens_height=_read_int(data, "lens_height", Config.lens_height),
+        lens_width=lens_width,
+        lens_height=lens_height,
     )
 
 

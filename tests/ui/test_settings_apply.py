@@ -53,9 +53,10 @@ def test_apply_settings_saves_and_applies_config(qapp: QApplication, tmp_path: P
         lens_height=222,
     )
 
-    applied = apply_settings(config, new_config, lens=lens, hotkeys=hotkeys, path=config_path)
+    result = apply_settings(config, new_config, lens=lens, hotkeys=hotkeys, path=config_path)
 
-    assert applied
+    assert result.saved
+    assert result.failed_hotkeys == ()
     assert config_path.exists()
     assert load_config(config_path) == new_config
     assert config == new_config
@@ -74,7 +75,7 @@ def test_apply_settings_clamps_lens_to_minimum_size(qapp: QApplication, tmp_path
     lens = LensWindow(config)
     new_config = Config(lens_width=10, lens_height=10)
 
-    assert apply_settings(config, new_config, lens=lens, path=tmp_path / "config.toml")
+    assert apply_settings(config, new_config, lens=lens, path=tmp_path / "config.toml").saved
 
     assert (lens.width(), lens.height()) == (MIN_WIDTH, MIN_HEIGHT)
 
@@ -86,9 +87,10 @@ def test_apply_settings_does_not_mutate_on_save_failure(qapp: QApplication, tmp_
     new_config = Config(llm_api_key="secret", lens_width=500)
     config_path = tmp_path / "config.toml"
 
-    applied = apply_settings(config, new_config, lens=lens, path=config_path)
+    result = apply_settings(config, new_config, lens=lens, path=config_path)
 
-    assert not applied
+    assert not result.saved
+    assert result.failed_hotkeys == ()
     assert not config_path.exists()
     assert config.lens_width == 400
     assert config.llm_api_key == ""
@@ -100,12 +102,50 @@ def test_apply_settings_encrypts_key_with_dpapi(qapp: QApplication, tmp_path: Pa
     config_path = tmp_path / "config.toml"
     config = Config()
 
-    applied = apply_settings(config, Config(llm_api_key="secret-key"), path=config_path)
+    result = apply_settings(config, Config(llm_api_key="secret-key"), path=config_path)
 
-    assert applied
+    assert result.saved
     content = config_path.read_text(encoding="utf-8")
     assert "secret-key" not in content
     assert load_config(config_path).llm_api_key == "secret-key"
+
+
+def test_apply_settings_reports_failed_hotkeys_and_keeps_saved_config(qapp: QApplication, tmp_path: Path) -> None:
+    class _FakeHotkeys:
+        def __init__(self) -> None:
+            self.calls: list[dict[str, str]] = []
+
+        def set_bindings(self, bindings: dict[str, str]) -> dict[str, bool]:
+            self.calls.append(dict(bindings))
+            return {HOTKEY_TOGGLE_LENS: True, HOTKEY_REFRESH: False, "region": False}
+
+    config_path = tmp_path / "config.toml"
+    config = Config()
+    new_config = Config(hotkey_toggle_lens="Ctrl+Shift+L", hotkey_refresh="Ctrl+Shift+R")
+    hotkeys = _FakeHotkeys()
+
+    result = apply_settings(config, new_config, hotkeys=hotkeys, path=config_path)  # type: ignore[arg-type]
+
+    assert result.saved
+    assert result.failed_hotkeys == ("Ctrl+Shift+R", "Ctrl+Alt+T")
+    assert hotkeys.calls == [
+        {
+            HOTKEY_TOGGLE_LENS: "Ctrl+Shift+L",
+            HOTKEY_REFRESH: "Ctrl+Shift+R",
+            "region": "Ctrl+Alt+T",
+        }
+    ]
+    assert load_config(config_path) == new_config
+
+
+def test_save_lens_geometry_does_not_mutate_on_save_failure(tmp_path: Path) -> None:
+    config = Config(lens_x=1, lens_y=2, lens_width=400, lens_height=300)
+    bad_path = tmp_path / "as_dir"
+    bad_path.mkdir()
+
+    save_lens_geometry(config, 50, 60, 500, 400, bad_path)
+
+    assert (config.lens_x, config.lens_y, config.lens_width, config.lens_height) == (1, 2, 400, 300)
 
 
 def test_save_lens_geometry_persists_and_restores(tmp_path: Path, qapp: QApplication) -> None:

@@ -1,6 +1,7 @@
 """Конвейер перевода: захват → хеш → кэш → OCR → перевод → отрисовка."""
 
 import logging
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,7 +11,7 @@ import numpy as np
 from babylonian_eye.core.cache import TranslationCache
 from babylonian_eye.core.capture import CaptureResult, capture
 from babylonian_eye.core.config import Config
-from babylonian_eye.core.models import CachedBlock
+from babylonian_eye.core.models import CachedBlock, TextBlock
 from babylonian_eye.core.ocr import OcrEngine
 from babylonian_eye.core.render import make_overlay, render_blocks
 from babylonian_eye.core.translate import OtherTranslationError, TranslationError, TranslationProvider
@@ -52,12 +53,14 @@ class PipelineResult:
         status: Итоговый статус Q19.
         overlay: RGBA-наложение перевода или `None`, если перевода нет.
         blocks: Блоки перевода.
+        original_blocks: Распознанные блоки оригинала, в том числе при ошибке перевода.
         error_kind: Тип ошибки перевода или `None`.
     """
 
     status: str
     overlay: np.ndarray | None = None
     blocks: tuple[CachedBlock, ...] = ()
+    original_blocks: tuple[TextBlock, ...] = ()
     error_kind: str | None = None
 
 
@@ -86,14 +89,16 @@ class TranslationPipeline:
         self._cache = cache
         self._ocr = ocr_engine
         self._ocr_factory = ocr_factory
+        self._ocr_lock = threading.Lock()
         self._provider_factory = provider_factory if provider_factory is not None else GoogleTranslateProvider
         self._capture = capture_func
         self._font_path = font_path
 
-    def _get_ocr(self) -> OcrEngine:
-        if self._ocr is None:
-            self._ocr = self._ocr_factory()
-        return self._ocr
+    def _recognize(self, image: np.ndarray) -> list[TextBlock]:
+        with self._ocr_lock:
+            if self._ocr is None:
+                self._ocr = self._ocr_factory()
+            return self._ocr.recognize(image)
 
     def _render_overlay(self, image: np.ndarray, blocks: list[CachedBlock] | tuple[CachedBlock, ...]) -> np.ndarray | None:
         if not blocks:
@@ -126,6 +131,7 @@ class TranslationPipeline:
             if on_status is not None:
                 on_status(status)
 
+        recognized: list[TextBlock] = []
         try:
             captured = self._capture(left, top, width, height)
             key = captured.sha256
@@ -137,25 +143,26 @@ class TranslationPipeline:
                 return PipelineResult(status=STATUS_READY, overlay=overlay, blocks=tuple(cached))
 
             emit(STATUS_RECOGNIZING)
-            blocks = self._get_ocr().recognize(captured.image)
-            if not blocks:
+            recognized = self._recognize(captured.image)
+            if not recognized:
+                self._cache.put(key, [])
                 return PipelineResult(status=STATUS_NO_TEXT)
 
             emit(STATUS_TRANSLATING)
             provider = self._provider_factory()
-            translations = provider.translate([block.text for block in blocks])
-            if len(translations) != len(blocks):
-                raise OtherTranslationError(f"Ожидалось {len(blocks)} переводов, получено {len(translations)}")
-            cached_blocks = [CachedBlock(rect=block.rect, original=block.text, translation=translation) for block, translation in zip(blocks, translations, strict=True)]
+            translations = provider.translate([block.text for block in recognized])
+            if len(translations) != len(recognized):
+                raise OtherTranslationError(f"Ожидалось {len(recognized)} переводов, получено {len(translations)}")
+            cached_blocks = [CachedBlock(rect=block.rect, original=block.text, translation=translation) for block, translation in zip(recognized, translations, strict=True)]
             self._cache.put(key, cached_blocks)
             overlay = self._render_overlay(captured.image, cached_blocks)
-            return PipelineResult(status=STATUS_READY, overlay=overlay, blocks=tuple(cached_blocks))
+            return PipelineResult(status=STATUS_READY, overlay=overlay, blocks=tuple(cached_blocks), original_blocks=tuple(recognized))
         except TranslationError as exc:
             logger.warning("Ошибка перевода: %s", exc)
-            return PipelineResult(status=status_for_error_kind(exc.kind), error_kind=exc.kind)
+            return PipelineResult(status=status_for_error_kind(exc.kind), original_blocks=tuple(recognized), error_kind=exc.kind)
         except Exception as exc:  # noqa: BLE001
             logger.exception("Ошибка конвейера перевода: %s", exc)
-            return PipelineResult(status=STATUS_ERROR, error_kind="other")
+            return PipelineResult(status=STATUS_ERROR, original_blocks=tuple(recognized), error_kind="other")
 
 
 __all__ = [

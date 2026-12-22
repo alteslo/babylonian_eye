@@ -21,8 +21,16 @@ from PySide6.QtWidgets import (
 
 from babylonian_eye.core.cache import TranslationCache
 from babylonian_eye.core.config import Config
-from babylonian_eye.core.constants import PROVIDER_GOOGLE, PROVIDER_LABELS, PROVIDER_OPENAI_COMPAT
-from babylonian_eye.ui.constants import SETTINGS_TITLE
+from babylonian_eye.core.constants import (
+    DEFAULT_HOTKEYS,
+    HOTKEY_REFRESH,
+    HOTKEY_REGION,
+    HOTKEY_TOGGLE_LENS,
+    PROVIDER_GOOGLE,
+    PROVIDER_LABELS,
+    PROVIDER_OPENAI_COMPAT,
+)
+from babylonian_eye.ui.constants import MIN_HEIGHT, MIN_WIDTH, SETTINGS_TITLE
 from babylonian_eye.ui.hotkeys import parse_hotkey
 
 
@@ -62,6 +70,8 @@ class SettingsWindow(QDialog):
         super().__init__(parent)
         self._config = config
         self._cache = cache
+        self._delete_key = False
+        self._has_saved_key = bool(config.llm_api_key)
         self.setWindowTitle(SETTINGS_TITLE)
         self.setMinimumWidth(460)
 
@@ -70,8 +80,11 @@ class SettingsWindow(QDialog):
         hotkeys_group = QGroupBox("Хоткеи")
         hotkeys_form = QFormLayout(hotkeys_group)
         self.hotkey_toggle_edit = QLineEdit(config.hotkey_toggle_lens)
+        self.hotkey_toggle_edit.setPlaceholderText(f"По умолчанию: {DEFAULT_HOTKEYS[HOTKEY_TOGGLE_LENS]}")
         self.hotkey_refresh_edit = QLineEdit(config.hotkey_refresh)
+        self.hotkey_refresh_edit.setPlaceholderText(f"По умолчанию: {DEFAULT_HOTKEYS[HOTKEY_REFRESH]}")
         self.hotkey_region_edit = QLineEdit(config.hotkey_region)
+        self.hotkey_region_edit.setPlaceholderText(f"По умолчанию: {DEFAULT_HOTKEYS[HOTKEY_REGION]}")
         hotkeys_form.addRow("Показать/скрыть линзу:", self.hotkey_toggle_edit)
         hotkeys_form.addRow("Обновить перевод:", self.hotkey_refresh_edit)
         hotkeys_form.addRow("Выделить область:", self.hotkey_region_edit)
@@ -91,13 +104,18 @@ class SettingsWindow(QDialog):
         self.llm_model_edit.setPlaceholderText("Название модели")
         self.llm_api_key_edit = QLineEdit()
         self.llm_api_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
-        if config.llm_api_key:
-            self.llm_api_key_edit.setPlaceholderText("Ключ сохранён; оставьте пустым, чтобы не менять")
-        else:
-            self.llm_api_key_edit.setPlaceholderText("API-ключ")
+        self.llm_api_key_edit.textChanged.connect(self._on_api_key_changed)
+        self.delete_key_button = QPushButton("Удалить ключ")
+        self.delete_key_button.clicked.connect(self.delete_api_key)
+        key_row = QWidget()
+        key_layout = QHBoxLayout(key_row)
+        key_layout.setContentsMargins(0, 0, 0, 0)
+        key_layout.addWidget(self.llm_api_key_edit)
+        key_layout.addWidget(self.delete_key_button)
         provider_form.addRow("Базовый URL:", self.llm_base_url_edit)
         provider_form.addRow("Модель:", self.llm_model_edit)
-        provider_form.addRow("API-ключ:", self.llm_api_key_edit)
+        provider_form.addRow("API-ключ:", key_row)
+        self._update_api_key_placeholder()
         layout.addWidget(provider_group)
         self.provider_combo.currentIndexChanged.connect(self._update_provider_fields)
         self._update_provider_fields()
@@ -121,10 +139,10 @@ class SettingsWindow(QDialog):
         self.lens_y_spin.setRange(-10000, 10000)
         self.lens_y_spin.setValue(config.lens_y)
         self.lens_width_spin = QSpinBox()
-        self.lens_width_spin.setRange(1, 10000)
+        self.lens_width_spin.setRange(MIN_WIDTH, 10000)
         self.lens_width_spin.setValue(config.lens_width)
         self.lens_height_spin = QSpinBox()
-        self.lens_height_spin.setRange(1, 10000)
+        self.lens_height_spin.setRange(MIN_HEIGHT, 10000)
         self.lens_height_spin.setValue(config.lens_height)
         geometry_form.addRow("X:", self.lens_x_spin)
         geometry_form.addRow("Y:", self.lens_y_spin)
@@ -154,6 +172,33 @@ class SettingsWindow(QDialog):
         enabled = self.provider_combo.currentData() == PROVIDER_OPENAI_COMPAT
         for widget in (self.llm_base_url_edit, self.llm_model_edit, self.llm_api_key_edit):
             widget.setEnabled(enabled)
+        self._update_delete_key_button(enabled)
+
+    def _update_delete_key_button(self, provider_enabled: bool | None = None) -> None:
+        if provider_enabled is None:
+            provider_enabled = self.provider_combo.currentData() == PROVIDER_OPENAI_COMPAT
+        self.delete_key_button.setEnabled(provider_enabled and self._has_saved_key and not self._delete_key)
+
+    def _update_api_key_placeholder(self) -> None:
+        if self._delete_key:
+            self.llm_api_key_edit.setPlaceholderText("Ключ будет удалён при сохранении")
+        elif self._has_saved_key:
+            self.llm_api_key_edit.setPlaceholderText("Ключ сохранён; оставьте пустым, чтобы не менять")
+        else:
+            self.llm_api_key_edit.setPlaceholderText("API-ключ")
+
+    def _on_api_key_changed(self, text: str) -> None:
+        if text.strip():
+            self._delete_key = False
+        self._update_api_key_placeholder()
+        self._update_delete_key_button()
+
+    def delete_api_key(self) -> None:
+        """Очистить поле ключа и запомнить удаление до сохранения настроек."""
+        self.llm_api_key_edit.clear()
+        self._delete_key = True
+        self._update_api_key_placeholder()
+        self._update_delete_key_button()
 
     def _cache_status_text(self) -> str:
         if self._cache is None:
@@ -169,20 +214,22 @@ class SettingsWindow(QDialog):
         self.cache_status_label.setText(f"Кэш очищен. {self._cache_status_text()}")
 
     def validation_errors(self) -> list[str]:
-        """Проверить корректность введённых хоткеев.
+        """Проверить хоткеи и параметры провайдера перевода.
+
+        Пустое поле хоткея означает комбинацию по умолчанию.
 
         Returns:
             Список сообщений об ошибках; пустой список означает, что ошибок нет.
         """
         errors: list[str] = []
         edits = (
-            ("Показать/скрыть линзу", self.hotkey_toggle_edit),
-            ("Обновить перевод", self.hotkey_refresh_edit),
-            ("Выделить область", self.hotkey_region_edit),
+            ("Показать/скрыть линзу", self.hotkey_toggle_edit, DEFAULT_HOTKEYS[HOTKEY_TOGGLE_LENS]),
+            ("Обновить перевод", self.hotkey_refresh_edit, DEFAULT_HOTKEYS[HOTKEY_REFRESH]),
+            ("Выделить область", self.hotkey_region_edit, DEFAULT_HOTKEYS[HOTKEY_REGION]),
         )
         seen: dict[tuple[int, int], str] = {}
-        for label, edit in edits:
-            sequence = edit.text().strip()
+        for label, edit, default in edits:
+            sequence = edit.text().strip() or default
             try:
                 combination = parse_hotkey(sequence)
             except ValueError as exc:
@@ -192,6 +239,11 @@ class SettingsWindow(QDialog):
                 errors.append(f"{label}: комбинация {sequence} совпадает с «{seen[combination]}»")
             else:
                 seen[combination] = label
+        if self.provider_combo.currentData() == PROVIDER_OPENAI_COMPAT:
+            if not self.llm_base_url_edit.text().strip():
+                errors.append("Базовый URL: поле не должно быть пустым для OpenAI-совместимого API")
+            if not self.llm_model_edit.text().strip():
+                errors.append("Модель: поле не должно быть пустым для OpenAI-совместимого API")
         return errors
 
     def collect_config(self) -> Config:
@@ -202,7 +254,9 @@ class SettingsWindow(QDialog):
         Returns:
             Новый экземпляр `Config`.
         """
-        api_key = self.llm_api_key_edit.text().strip() or self._config.llm_api_key
+        api_key = self.llm_api_key_edit.text().strip()
+        if not api_key:
+            api_key = "" if self._delete_key else self._config.llm_api_key
         return replace(
             self._config,
             hotkey_toggle_lens=self.hotkey_toggle_edit.text().strip(),

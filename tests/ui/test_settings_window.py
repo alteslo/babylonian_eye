@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 from babylonian_eye.core.cache import TranslationCache  # noqa: E402
 from babylonian_eye.core.config import Config
 from babylonian_eye.core.models import CachedBlock  # noqa: E402
+from babylonian_eye.ui.constants import MIN_HEIGHT, MIN_WIDTH  # noqa: E402
 from babylonian_eye.ui.settings_window import SettingsWindow  # noqa: E402
 
 
@@ -114,6 +115,68 @@ def test_validation_errors_detects_invalid_and_duplicate_hotkeys(qapp: QApplicat
 
     assert any("Показать/скрыть линзу" in error for error in errors)
     assert any("совпадает" in error and "Выделить область" in error for error in errors)
+
+
+def test_validation_requires_openai_url_and_model(qapp: QApplication) -> None:
+    window = SettingsWindow(Config(provider="openai_compat"))
+
+    errors = window.validation_errors()
+
+    assert any("Базовый URL" in error for error in errors)
+    assert any("Модель" in error for error in errors)
+
+    window.llm_base_url_edit.setText("https://example.invalid/v1")
+    window.llm_model_edit.setText("model-x")
+
+    assert window.validation_errors() == []
+
+    window.provider_combo.setCurrentIndex(window.provider_combo.findData("google"))
+    window.llm_base_url_edit.clear()
+    window.llm_model_edit.clear()
+
+    assert window.validation_errors() == []
+
+
+def test_validation_accepts_empty_hotkey_as_default(qapp: QApplication) -> None:
+    window = SettingsWindow(Config())
+    window.hotkey_toggle_edit.clear()
+
+    assert window.validation_errors() == []
+    assert window.collect_config().hotkey_toggle_lens == ""
+    assert window.hotkey_toggle_edit.placeholderText() == "По умолчанию: Ctrl+Alt+L"
+
+    window.hotkey_refresh_edit.setText("Ctrl+Alt+L")
+
+    errors = window.validation_errors()
+    assert any("совпадает" in error for error in errors)
+
+
+def test_lens_size_spinboxes_use_minimum_constants(qapp: QApplication) -> None:
+    window = SettingsWindow(Config(lens_width=10, lens_height=10))
+
+    assert window.lens_width_spin.minimum() == MIN_WIDTH
+    assert window.lens_height_spin.minimum() == MIN_HEIGHT
+    assert window.lens_width_spin.value() == MIN_WIDTH
+    assert window.lens_height_spin.value() == MIN_HEIGHT
+
+
+def test_delete_key_button_clears_saved_key_until_new_key_entered(qapp: QApplication) -> None:
+    window = SettingsWindow(_make_config())
+
+    assert window.delete_key_button.isEnabled()
+    window.delete_key_button.click()
+
+    assert window.llm_api_key_edit.text() == ""
+    assert window.collect_config().llm_api_key == ""
+    assert not window.delete_key_button.isEnabled()
+
+    window.llm_api_key_edit.setText("new-key")
+
+    assert window.collect_config().llm_api_key == "new-key"
+    assert window.delete_key_button.isEnabled()
+
+    window.delete_key_button.click()
+    assert window.collect_config().llm_api_key == ""
 
 
 def test_clear_cache_empties_cache_and_updates_label(qapp: QApplication, tmp_path: Path) -> None:

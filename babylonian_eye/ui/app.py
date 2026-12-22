@@ -10,6 +10,7 @@ from babylonian_eye.core.config import ConfigError, load_or_create_config
 from babylonian_eye.core.constants import HOTKEY_REFRESH, HOTKEY_REGION, HOTKEY_TOGGLE_LENS
 from babylonian_eye.core.logging_setup import setup_logging
 from babylonian_eye.pipeline.pipeline import PipelineResult, TranslationPipeline, create_provider
+from babylonian_eye.pipeline.statuses import STATUS_RECOGNIZING, STATUS_TRANSLATING
 from babylonian_eye.platform.dpi import enable_per_monitor_dpi_awareness
 from babylonian_eye.platform.single_instance import SingleInstance
 from babylonian_eye.ui.hotkeys import HotkeyManager
@@ -25,10 +26,50 @@ from babylonian_eye.ui.tray import _create_tray
 logger = logging.getLogger(__name__)
 
 
+def show_region_status(panel: PanelWindow, status: str) -> None:
+    """Показать панель и обновить подпись для промежуточных статусов перевода области.
+
+    Args:
+        panel: Панель отдельного перевода.
+        status: Статус Q19.
+    """
+    if status not in (STATUS_RECOGNIZING, STATUS_TRANSLATING):
+        return
+    panel.set_status(status)
+    panel.show()
+    panel.raise_()
+
+
+def refresh_lens_translation(lens: LensWindow) -> None:
+    """Запустить обновление перевода линзы по хоткею.
+
+    При скрытой линзе конвейер не запускается, в лог пишется отладочное сообщение.
+
+    Args:
+        lens: Окно линзы.
+    """
+    if not lens.isVisible():
+        logger.debug("Хоткей обновления проигнорирован: линза скрыта")
+        return
+    lens.trigger_translation()
+
+
+def hotkey_warning_text(failed_hotkeys: tuple[str, ...]) -> str:
+    """Сформировать текст предупреждения о незарегистрированных хоткеях.
+
+    Args:
+        failed_hotkeys: Комбинации, которые не удалось зарегистрировать.
+
+    Returns:
+        Текст предупреждения для окна сообщения.
+    """
+    return "Не удалось зарегистрировать хоткеи: " + ", ".join(failed_hotkeys)
+
+
 def main() -> int:
     """Точка входа приложения."""
-    enable_per_monitor_dpi_awareness()
     setup_logging()
+    enable_per_monitor_dpi_awareness()
     logger.info("Запуск приложения")
     app = QApplication(sys.argv)
     app.setApplicationName("babylonian_eye")
@@ -57,6 +98,7 @@ def main() -> int:
 
     def handle_region_status(status: str) -> None:
         logger.info("Статус перевода области: %s", status)
+        show_region_status(panel, status)
 
     def handle_region_result(result: PipelineResult) -> None:
         logger.info("Перевод области завершён: статус=%s, блоков=%s", result.status, len(result.blocks))
@@ -83,7 +125,7 @@ def main() -> int:
             lens.activateWindow()
 
     def refresh_translation() -> None:
-        lens.trigger_translation()
+        refresh_lens_translation(lens)
 
     def start_region_translation() -> None:
         logger.info("Хоткей выделения области нажат")
@@ -111,8 +153,11 @@ def main() -> int:
         dialog = SettingsWindow(config, cache)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             new_config = dialog.collect_config()
-            if not apply_settings(config, new_config, lens=lens, hotkeys=hotkeys):
+            result = apply_settings(config, new_config, lens=lens, hotkeys=hotkeys)
+            if not result.saved:
                 QMessageBox.warning(None, "Настройки", "Не удалось сохранить настройки; подробности в логе.")
+            elif result.failed_hotkeys:
+                QMessageBox.warning(None, "Хоткеи", hotkey_warning_text(result.failed_hotkeys))
 
     lens.geometry_changed.connect(save_geometry)
     single.activation_requested.connect(activate_lens)
