@@ -378,7 +378,7 @@ class LensWindow(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setMouseTracking(True)
         self.setWindowTitle(self.title_text())
-        self.resize(config.lens_width, config.lens_height)
+        self.resize(max(MIN_WIDTH, config.lens_width), max(MIN_HEIGHT, config.lens_height))
         self.move(config.lens_x, config.lens_y)
         self._click_timer = QTimer(self)
         self._click_timer.setInterval(CLICK_THROUGH_INTERVAL_MS)

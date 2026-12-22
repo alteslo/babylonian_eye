@@ -2,13 +2,14 @@
 
 import logging
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from babylonian_eye.cache import TranslationCache
-from babylonian_eye.config import ConfigError, load_or_create_config
+from babylonian_eye.config import Config, ConfigError, DPAPIError, load_or_create_config, save_config
 from babylonian_eye.dpi import enable_per_monitor_dpi_awareness
 from babylonian_eye.lens import LensWindow, TranslationPipeline, create_provider
 from babylonian_eye.logging_setup import setup_logging
@@ -16,6 +17,36 @@ from babylonian_eye.single_instance import SingleInstance
 
 
 logger = logging.getLogger(__name__)
+
+
+def save_lens_geometry(
+    config: Config,
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+    path: Path | None = None,
+) -> None:
+    """Обновить геометрию линзы в конфигурации и записать `config.toml`.
+
+    Args:
+        config: Конфигурация приложения; изменяется на месте.
+        x: Левая граница рамки в логических пикселях.
+        y: Верхняя граница рамки в логических пикселях.
+        width: Ширина рамки.
+        height: Высота рамки.
+        path: Путь к `config.toml`; по умолчанию каталог данных.
+    """
+    config.lens_x = x
+    config.lens_y = y
+    config.lens_width = width
+    config.lens_height = height
+    try:
+        save_config(config, path)
+    except (ConfigError, DPAPIError) as exc:
+        logger.warning("Не удалось сохранить геометрию линзы: %s", exc)
+    else:
+        logger.info("Сохранена геометрия линзы: x=%s, y=%s, ширина=%s, высота=%s", x, y, width, height)
 
 
 def _create_tray_icon() -> QIcon:
@@ -82,8 +113,13 @@ def main() -> int:
         lens.raise_()
         lens.activateWindow()
 
+    def save_geometry(x: int, y: int, width: int, height: int) -> None:
+        save_lens_geometry(config, x, y, width, height)
+
+    lens.geometry_changed.connect(save_geometry)
     single.activation_requested.connect(activate_lens)
     app.aboutToQuit.connect(single.release)
+    app.aboutToQuit.connect(lambda: save_geometry(lens.x(), lens.y(), lens.width(), lens.height()))
     app.aboutToQuit.connect(cache.close)
     tray = _create_tray(app)
     logger.info("Приложение запущено в трее")

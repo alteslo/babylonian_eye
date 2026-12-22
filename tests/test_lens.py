@@ -13,9 +13,10 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, Qt  # noqa: E402
 from PySide6.QtGui import QMouseEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+from babylonian_eye.app import save_lens_geometry  # noqa: E402
 from babylonian_eye.cache import CachedBlock, TranslationCache  # noqa: E402
 from babylonian_eye.capture import CaptureResult  # noqa: E402
-from babylonian_eye.config import Config  # noqa: E402
+from babylonian_eye.config import Config, load_config  # noqa: E402
 from babylonian_eye.lens import (  # noqa: E402
     BORDER_WIDTH,
     MIN_HEIGHT,
@@ -508,3 +509,22 @@ def test_non_ready_results_keep_original_visible(qapp: QApplication) -> None:
         assert lens.status == status
         assert status in lens.title_text()
         assert not lens.translation_visible
+
+
+def test_save_lens_geometry_persists_and_restores(tmp_path: Path, qapp: QApplication) -> None:
+    config_path = tmp_path / "config.toml"
+    config = Config()
+
+    save_lens_geometry(config, 15, 25, 510, 330, config_path)
+
+    assert (config.lens_x, config.lens_y, config.lens_width, config.lens_height) == (15, 25, 510, 330)
+    loaded = load_config(config_path)
+    assert (loaded.lens_x, loaded.lens_y, loaded.lens_width, loaded.lens_height) == (15, 25, 510, 330)
+    lens = LensWindow(loaded)
+    assert (lens.x(), lens.y(), lens.width(), lens.height()) == (15, 25, 510, 330)
+
+
+def test_lens_geometry_clamps_to_minimum_size(qapp: QApplication) -> None:
+    lens = LensWindow(Config(lens_width=10, lens_height=10))
+
+    assert (lens.width(), lens.height()) == (MIN_WIDTH, MIN_HEIGHT)
