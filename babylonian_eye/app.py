@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 from babylonian_eye.cache import TranslationCache
 from babylonian_eye.config import Config, ConfigError, DPAPIError, load_or_create_config, save_config
 from babylonian_eye.dpi import enable_per_monitor_dpi_awareness
+from babylonian_eye.hotkeys import DEFAULT_HOTKEYS, HOTKEY_REFRESH, HOTKEY_REGION, HOTKEY_TOGGLE_LENS, HotkeyManager
 from babylonian_eye.lens import LensWindow, TranslationPipeline, create_provider
 from babylonian_eye.logging_setup import setup_logging
 from babylonian_eye.single_instance import SingleInstance
@@ -112,6 +113,41 @@ def main() -> int:
         lens.show()
         lens.raise_()
         lens.activateWindow()
+
+    def toggle_lens() -> None:
+        if lens.isVisible():
+            lens.hide()
+        else:
+            lens.show()
+            lens.raise_()
+            lens.activateWindow()
+
+    def refresh_translation() -> None:
+        lens.trigger_translation()
+
+    def start_region_translation() -> None:
+        logger.info("Хоткей выделения области нажат; режим будет подключён на этапе 7")
+
+    hotkey_actions = {
+        HOTKEY_TOGGLE_LENS: toggle_lens,
+        HOTKEY_REFRESH: refresh_translation,
+        HOTKEY_REGION: start_region_translation,
+    }
+
+    def handle_hotkey(name: str) -> None:
+        action = hotkey_actions.get(name)
+        if action is not None:
+            action()
+
+    hotkeys = HotkeyManager(app)
+    hotkeys.triggered.connect(handle_hotkey)
+    hotkeys.set_bindings(
+        {
+            HOTKEY_TOGGLE_LENS: config.hotkey_toggle_lens or DEFAULT_HOTKEYS[HOTKEY_TOGGLE_LENS],
+            HOTKEY_REFRESH: config.hotkey_refresh or DEFAULT_HOTKEYS[HOTKEY_REFRESH],
+            HOTKEY_REGION: config.hotkey_region or DEFAULT_HOTKEYS[HOTKEY_REGION],
+        }
+    )
 
     def save_geometry(x: int, y: int, width: int, height: int) -> None:
         save_lens_geometry(config, x, y, width, height)

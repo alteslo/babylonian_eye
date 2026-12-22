@@ -10,13 +10,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QAbstractNativeEventFilter, QCoreApplication, QPoint, QRect, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QCursor, QImage, QKeySequence, QMouseEvent, QPainter, QShortcut
+from PySide6.QtCore import QPoint, QRect, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QCursor, QImage, QMouseEvent, QPainter
 from PySide6.QtWidgets import QWidget
 
 from babylonian_eye.cache import CachedBlock, TranslationCache
 from babylonian_eye.capture import CaptureResult, capture
 from babylonian_eye.config import Config
+from babylonian_eye.hotkeys import MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN, VK_F1, parse_hotkey
 from babylonian_eye.ocr import OcrEngine
 from babylonian_eye.render import render_blocks
 from babylonian_eye.translate import OtherTranslationError, TranslationError, TranslationProvider
@@ -41,15 +42,6 @@ SWP_NOSIZE = 0x0001
 SWP_NOZORDER = 0x0004
 SWP_NOACTIVATE = 0x0010
 SWP_FRAMECHANGED = 0x0020
-WM_HOTKEY = 0x0312
-MOD_ALT = 0x0001
-MOD_CONTROL = 0x0002
-MOD_SHIFT = 0x0004
-MOD_WIN = 0x0008
-MOD_NOREPEAT = 0x4000
-VK_F1 = 0x70
-HOTKEY_ID = 0xBE01
-
 STATUS_RECOGNIZING = "Распознавание…"
 STATUS_TRANSLATING = "Перевод…"
 STATUS_READY = "Готово"
@@ -104,50 +96,6 @@ def create_provider(config: Config) -> TranslationProvider:
         except ValueError as exc:
             raise OtherTranslationError(str(exc)) from exc
     raise OtherTranslationError(f"Неизвестный провайдер перевода: {config.provider}")
-
-
-def parse_hotkey(hotkey: str) -> tuple[int, int]:
-    """Разобрать комбинацию клавиш в модификаторы и виртуальный код Win32.
-
-    Args:
-        hotkey: Комбинация вида `Ctrl+Alt+R`.
-
-    Returns:
-        Пара `(модификаторы, виртуальный код клавиши)`.
-
-    Raises:
-        ValueError: Комбинация не распознана.
-    """
-    parts = [part.strip() for part in hotkey.split("+") if part.strip()]
-    if not parts:
-        raise ValueError("Пустая комбинация клавиш")
-    modifiers = 0
-    for part in parts[:-1]:
-        lowered = part.lower()
-        if lowered in ("ctrl", "control"):
-            modifiers |= MOD_CONTROL
-        elif lowered == "alt":
-            modifiers |= MOD_ALT
-        elif lowered == "shift":
-            modifiers |= MOD_SHIFT
-        elif lowered in ("win", "meta", "super"):
-            modifiers |= MOD_WIN
-        else:
-            raise ValueError(f"Неизвестный модификатор клавиш: {part}")
-    key = parts[-1]
-    if len(key) == 1 and key.isalpha():
-        virtual_key = ord(key.upper())
-    elif len(key) == 1 and key.isdigit():
-        virtual_key = ord(key)
-    elif key.upper().startswith("F") and key[1:].isdigit() and 1 <= int(key[1:]) <= 24:
-        virtual_key = VK_F1 + int(key[1:]) - 1
-    elif key.lower() == "space":
-        virtual_key = 0x20
-    elif key.lower() == "tab":
-        virtual_key = 0x09
-    else:
-        raise ValueError(f"Неизвестная клавиша: {key}")
-    return modifiers, virtual_key
 
 
 @dataclass(frozen=True)
@@ -264,36 +212,6 @@ class TranslationPipeline:
             return PipelineResult(status=STATUS_ERROR, error_kind="other")
 
 
-class _HotkeyNativeFilter(QAbstractNativeEventFilter):
-    """Временный фильтр WM_HOTKEY для хоткея «обновить» до этапа 6."""
-
-    def __init__(self, hotkey_id: int, callback: Callable[[], None]) -> None:
-        super().__init__()
-        self._hotkey_id = hotkey_id
-        self._callback = callback
-
-    def nativeEventFilter(self, event_type: object, message: object) -> tuple[bool, int]:
-        """Проверить сообщение Windows на совпадение с зарегистрированным хоткеем.
-
-        Args:
-            event_type: Тип события Qt.
-            message: Адрес структуры `MSG`.
-
-        Returns:
-            Пара `(обработано, результат)`.
-        """
-        if sys.platform != "win32":
-            return False, 0
-        import ctypes.wintypes
-
-        if bytes(event_type) in (b"windows_generic_MSG", b"windows_dispatcher_MSG"):
-            msg = ctypes.wintypes.MSG.from_address(int(message))
-            if msg.message == WM_HOTKEY and int(msg.wParam) == self._hotkey_id:
-                self._callback()
-                return True, 0
-        return False, 0
-
-
 def make_overlay(rendered_bgr: np.ndarray, blocks: list[CachedBlock] | tuple[CachedBlock, ...]) -> np.ndarray:
     """Собрать RGBA-наложение только из прямоугольников переведённых блоков.
 
@@ -370,9 +288,6 @@ class LensWindow(QWidget):
         self._dwell_last_pos: QPoint | None = None
         self._dwell_started_at = 0.0
         self._dwell_triggered = False
-        self._hotkey_filter: _HotkeyNativeFilter | None = None
-        self._shortcut: QShortcut | None = None
-        self._hotkey_active = False
         flags = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool
         self.setWindowFlags(flags)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
@@ -617,51 +532,6 @@ class LensWindow(QWidget):
             self._pending_trigger = False
             self.trigger_translation()
 
-    def _register_hotkey(self) -> None:
-        if self._hotkey_active:
-            return
-        if sys.platform == "win32":
-            try:
-                modifiers, virtual_key = parse_hotkey(self._config.hotkey_refresh)
-            except ValueError as exc:
-                logger.warning("Некорректный хоткей обновления: %s", exc)
-            else:
-                user32 = ctypes.WinDLL("user32", use_last_error=True)
-                user32.RegisterHotKey.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
-                user32.RegisterHotKey.restype = ctypes.c_int
-                if user32.RegisterHotKey(int(self.winId()), HOTKEY_ID, modifiers | MOD_NOREPEAT, virtual_key):
-                    hotkey_filter = _HotkeyNativeFilter(HOTKEY_ID, self.trigger_translation)
-                    app = QCoreApplication.instance()
-                    if app is not None:
-                        app.installNativeEventFilter(hotkey_filter)
-                    self._hotkey_filter = hotkey_filter
-                    self._hotkey_active = True
-                    return
-                logger.warning("Не удалось зарегистрировать глобальный хоткей %s: ошибка %s", self._config.hotkey_refresh, ctypes.get_last_error())
-        shortcut = QShortcut(QKeySequence(self._config.hotkey_refresh), self)
-        shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
-        shortcut.activated.connect(self.trigger_translation)
-        self._shortcut = shortcut
-        self._hotkey_active = True
-
-    def _unregister_hotkey(self) -> None:
-        if not self._hotkey_active:
-            return
-        if sys.platform == "win32" and self._hotkey_filter is not None:
-            app = QCoreApplication.instance()
-            if app is not None:
-                app.removeNativeEventFilter(self._hotkey_filter)
-            user32 = ctypes.WinDLL("user32", use_last_error=True)
-            user32.UnregisterHotKey.argtypes = [ctypes.c_void_p, ctypes.c_int]
-            user32.UnregisterHotKey.restype = ctypes.c_int
-            user32.UnregisterHotKey(int(self.winId()), HOTKEY_ID)
-            self._hotkey_filter = None
-        if self._shortcut is not None:
-            self._shortcut.setEnabled(False)
-            self._shortcut.deleteLater()
-            self._shortcut = None
-        self._hotkey_active = False
-
     def showEvent(self, event: object) -> None:
         """Запустить опрос курсора и зарегистрировать хоткей при показе окна.
 
@@ -671,7 +541,6 @@ class LensWindow(QWidget):
         super().showEvent(event)
         self._click_timer.start()
         self._update_click_through()
-        self._register_hotkey()
 
     def hideEvent(self, event: object) -> None:
         """Остановить опрос курсора и снять хоткей при скрытии окна.
@@ -681,7 +550,6 @@ class LensWindow(QWidget):
         """
         self._click_timer.stop()
         self._set_click_through(False)
-        self._unregister_hotkey()
         self._reset_dwell()
         self._request_id += 1
         self._pending_trigger = False
@@ -840,7 +708,6 @@ __all__ = [
     "CLICK_THROUGH_INTERVAL_MS",
     "CORNER_SIZE",
     "DWELL_MOVE_TOLERANCE",
-    "HOTKEY_ID",
     "MIN_HEIGHT",
     "MIN_WIDTH",
     "MOD_ALT",
@@ -857,6 +724,7 @@ __all__ = [
     "STATUS_RECOGNIZING",
     "STATUS_TRANSLATING",
     "TITLE_HEIGHT",
+    "VK_F1",
     "LensWindow",
     "PipelineResult",
     "TranslationPipeline",
