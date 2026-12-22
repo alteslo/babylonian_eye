@@ -1,4 +1,5 @@
 import os
+import threading
 import time
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from babylonian_eye.lens import (  # noqa: E402
     MOD_ALT,
     MOD_CONTROL,
     MOD_SHIFT,
+    Q19_STATUSES,
     STATUS_AUTH,
     STATUS_ERROR,
     STATUS_NETWORK,
@@ -429,3 +431,80 @@ def test_trigger_translation_runs_pipeline_and_shows_overlay(qapp: QApplication)
     assert len(pipeline.calls) == 1
     assert lens.status == STATUS_READY
     assert lens.translation_visible
+
+
+def test_title_contains_all_q19_statuses(qapp: QApplication) -> None:
+    lens = LensWindow(Config())
+    for status in Q19_STATUSES:
+        lens.set_status(status)
+        assert lens.status == status
+        assert lens.title_text() == f"babylonian_eye — {status}"
+
+
+class _GatedPipeline:
+    def __init__(self) -> None:
+        self.started = threading.Event()
+        self.release = threading.Event()
+
+    def process(
+        self,
+        left: int,
+        top: int,
+        width: int,
+        height: int,
+        on_status: object = None,
+    ) -> PipelineResult:
+        del left, top
+        self.started.set()
+        if callable(on_status):
+            on_status(STATUS_TRANSLATING)
+        self.release.wait(2.0)
+        overlay = np.zeros((max(1, height), max(1, width), 4), dtype=np.uint8)
+        blocks = (CachedBlock(rect=(0, 0, min(10, width), min(10, height)), original="a", translation="б"),)
+        return PipelineResult(status=STATUS_READY, overlay=overlay, blocks=blocks)
+
+
+def test_original_remains_visible_until_translation_ready(qapp: QApplication) -> None:
+    pipeline = _GatedPipeline()
+    lens = LensWindow(Config(lens_x=100, lens_y=100, lens_width=400, lens_height=300), pipeline=pipeline)  # type: ignore[arg-type]
+    image = np.full((100, 200, 3), 220, dtype=np.uint8)
+    old_blocks = [CachedBlock(rect=(10, 10, 90, 40), original="Old", translation="Старый")]
+    lens.set_translation(image, old_blocks)
+    assert lens.translation_visible
+
+    lens.trigger_translation()
+    assert pipeline.started.wait(2.0)
+    assert lens.status == STATUS_RECOGNIZING
+    assert "Распознавание…" in lens.title_text()
+    assert not lens.translation_visible
+
+    qapp.processEvents()
+    assert lens.status == STATUS_TRANSLATING
+    assert "Перевод…" in lens.title_text()
+    assert not lens.translation_visible
+
+    pipeline.release.set()
+    deadline = time.monotonic() + 2.0
+    while lens.worker_busy and time.monotonic() < deadline:
+        qapp.processEvents()
+        time.sleep(0.01)
+    qapp.processEvents()
+
+    assert lens.status == STATUS_READY
+    assert "Готово" in lens.title_text()
+    assert lens.translation_visible
+
+
+def test_non_ready_results_keep_original_visible(qapp: QApplication) -> None:
+    lens = LensWindow(Config(lens_x=100, lens_y=100, lens_width=400, lens_height=300))
+    image = np.full((100, 200, 3), 220, dtype=np.uint8)
+    blocks = [CachedBlock(rect=(10, 10, 90, 40), original="Hello", translation="Привет")]
+    for status in (STATUS_NO_TEXT, STATUS_NETWORK, STATUS_AUTH, STATUS_ERROR):
+        lens.set_translation(image, blocks)
+        assert lens.translation_visible
+
+        lens._handle_pipeline_finished(lens._request_id, PipelineResult(status=status))
+
+        assert lens.status == status
+        assert status in lens.title_text()
+        assert not lens.translation_visible

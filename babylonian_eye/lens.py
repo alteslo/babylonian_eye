@@ -58,6 +58,15 @@ STATUS_NETWORK = "Нет сети"
 STATUS_AUTH = "Неверный ключ"
 STATUS_ERROR = "Ошибка перевода"
 
+Q19_STATUSES = (
+    STATUS_RECOGNIZING,
+    STATUS_TRANSLATING,
+    STATUS_READY,
+    STATUS_NO_TEXT,
+    STATUS_NETWORK,
+    STATUS_AUTH,
+)
+
 
 def status_for_error_kind(kind: str) -> str:
     """Преобразовать тип ошибки перевода в статус Q19.
@@ -839,6 +848,7 @@ __all__ = [
     "MOD_NOREPEAT",
     "MOD_SHIFT",
     "MOD_WIN",
+    "Q19_STATUSES",
     "STATUS_AUTH",
     "STATUS_ERROR",
     "STATUS_NETWORK",
