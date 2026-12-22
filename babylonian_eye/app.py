@@ -2,17 +2,18 @@
 
 import logging
 import sys
+from dataclasses import fields
 from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import QApplication, QDialog, QMenu, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QDialog, QMenu, QMessageBox, QSystemTrayIcon
 
 from babylonian_eye.cache import TranslationCache
 from babylonian_eye.config import Config, ConfigError, DPAPIError, load_or_create_config, save_config
 from babylonian_eye.dpi import enable_per_monitor_dpi_awareness
 from babylonian_eye.hotkeys import DEFAULT_HOTKEYS, HOTKEY_REFRESH, HOTKEY_REGION, HOTKEY_TOGGLE_LENS, HotkeyManager
-from babylonian_eye.lens import LensWindow, TranslationPipeline, create_provider
+from babylonian_eye.lens import MIN_HEIGHT, MIN_WIDTH, LensWindow, TranslationPipeline, create_provider
 from babylonian_eye.logging_setup import setup_logging
 from babylonian_eye.settings_window import SettingsWindow
 from babylonian_eye.single_instance import SingleInstance
@@ -49,6 +50,63 @@ def save_lens_geometry(
         logger.warning("Не удалось сохранить геометрию линзы: %s", exc)
     else:
         logger.info("Сохранена геометрия линзы: x=%s, y=%s, ширина=%s, высота=%s", x, y, width, height)
+
+
+def hotkey_bindings(config: Config) -> dict[str, str]:
+    """Собрать привязки хоткеев из конфигурации с подстановкой значений по умолчанию.
+
+    Args:
+        config: Конфигурация приложения.
+
+    Returns:
+        Словарь `имя → комбинация`.
+    """
+    return {
+        HOTKEY_TOGGLE_LENS: config.hotkey_toggle_lens or DEFAULT_HOTKEYS[HOTKEY_TOGGLE_LENS],
+        HOTKEY_REFRESH: config.hotkey_refresh or DEFAULT_HOTKEYS[HOTKEY_REFRESH],
+        HOTKEY_REGION: config.hotkey_region or DEFAULT_HOTKEYS[HOTKEY_REGION],
+    }
+
+
+def apply_settings(
+    config: Config,
+    new_config: Config,
+    lens: LensWindow | None = None,
+    hotkeys: HotkeyManager | None = None,
+    path: Path | None = None,
+) -> bool:
+    """Сохранить настройки в `config.toml` и применить их к работающему приложению.
+
+    При ошибке записи конфигурация в памяти не изменяется.
+
+    Args:
+        config: Текущая конфигурация приложения; обновляется на месте.
+        new_config: Новые значения настроек.
+        lens: Окно линзы для применения геометрии.
+        hotkeys: Менеджер хоткеев для перерегистрации.
+        path: Путь к `config.toml`; по умолчанию каталог данных.
+
+    Returns:
+        `True`, если настройки сохранены и применены; иначе `False`.
+    """
+    try:
+        save_config(new_config, path)
+    except (ConfigError, DPAPIError) as exc:
+        logger.warning("Не удалось сохранить настройки: %s", exc)
+        return False
+    for config_field in fields(Config):
+        setattr(config, config_field.name, getattr(new_config, config_field.name))
+    if lens is not None:
+        lens.setGeometry(
+            config.lens_x,
+            config.lens_y,
+            max(MIN_WIDTH, config.lens_width),
+            max(MIN_HEIGHT, config.lens_height),
+        )
+    if hotkeys is not None:
+        hotkeys.set_bindings(hotkey_bindings(config))
+    logger.info("Настройки сохранены и применены")
+    return True
 
 
 def _create_tray_icon() -> QIcon:
@@ -163,13 +221,7 @@ def main() -> int:
 
     hotkeys = HotkeyManager(app)
     hotkeys.triggered.connect(handle_hotkey)
-    hotkeys.set_bindings(
-        {
-            HOTKEY_TOGGLE_LENS: config.hotkey_toggle_lens or DEFAULT_HOTKEYS[HOTKEY_TOGGLE_LENS],
-            HOTKEY_REFRESH: config.hotkey_refresh or DEFAULT_HOTKEYS[HOTKEY_REFRESH],
-            HOTKEY_REGION: config.hotkey_region or DEFAULT_HOTKEYS[HOTKEY_REGION],
-        }
-    )
+    hotkeys.set_bindings(hotkey_bindings(config))
 
     def save_geometry(x: int, y: int, width: int, height: int) -> None:
         save_lens_geometry(config, x, y, width, height)
@@ -177,7 +229,9 @@ def main() -> int:
     def open_settings() -> None:
         dialog = SettingsWindow(config, cache)
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            logger.info("Настройки подтверждены; сохранение будет подключено на этапе 6.4")
+            new_config = dialog.collect_config()
+            if not apply_settings(config, new_config, lens=lens, hotkeys=hotkeys):
+                QMessageBox.warning(None, "Настройки", "Не удалось сохранить настройки; подробности в логе.")
 
     lens.geometry_changed.connect(save_geometry)
     single.activation_requested.connect(activate_lens)
