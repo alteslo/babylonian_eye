@@ -5,41 +5,68 @@
 ## Архитектура
 
 ```text
-babylonian_eye/
-├── main.py                      # точка входа
+babylonian_eye/ (корень репозитория)
+├── main.py                      # точка входа: babylonian_eye.ui.app.main()
 ├── AGENTS.md                    # правила проекта для агента
 ├── agent/
 │   ├── adr/
 │   │   ├── README.md            # навигация по журналам опросов
 │   │   ├── 0001-requirements.md # журнал опроса по требованиям (Q1–Q21)
-│   │   ├── 0002-refactoring.md  # журнал опроса по рефакторингу
-│   │   └── 0003-bugfix.md       # журнал опроса по исправлению дефектов
+│   │   ├── 0002-refactoring.md  # журнал опроса по рефакторингу (Q1–Q10)
+│   │   └── 0003-bugfix.md       # журнал опроса по исправлению дефектов (Q1–Q16)
 │   ├── PLAN.md                  # план реализации
 │   └── PROGRESS.md              # учёт выполнения
 ├── docs/
 │   ├── README.md                # навигация по документации
 │   └── ADR.md                   # сводка принятых решений
 ├── assets/
-│   └── NotoSans-Regular.ttf     # шрифт с кириллицей + лицензия OFL
+│   ├── NotoSans-Regular.ttf     # шрифт с кириллицей
+│   └── OFL.txt                  # лицензия шрифта
 ├── babylonian_eye/
 │   ├── __init__.py
-│   ├── app.py                   # QApplication, трей, единственный экземпляр
-│   ├── paths.py                 # каталог данных: exe (frozen) или корень репозитория
-│   ├── config.py                # config.toml, DPAPI
-│   ├── hotkeys.py               # RegisterHotKey
-│   ├── capture.py               # захват области, DPI, хеш
-│   ├── ocr.py                   # RapidOCR, блоки текста
-│   ├── translate/
-│   │   ├── __init__.py          # интерфейс провайдера, классы ошибок
-│   │   ├── google.py            # Google через deep-translator
-│   │   └── openai_compat.py     # OpenAI-совместимый API через httpx
-│   ├── cache.py                 # SQLite, LRU 200 МБ
-│   ├── render.py                # заливка фона, контраст, кегль
-│   ├── lens.py                  # рамка линзы, остановка курсора, статусы
-│   ├── region.py                # выделение области
-│   ├── panel.py                 # панель отдельного перевода
-│   └── settings_window.py       # окно настроек
+│   ├── core/                    # логика без PySide6
+│   │   ├── __init__.py
+│   │   ├── constants.py         # провайдеры, хоткеи, значения конфигурации, таймауты, лимит кэша
+│   │   ├── models.py            # TextBlock, CachedBlock
+│   │   ├── paths.py             # каталог данных: exe (frozen) или корень репозитория
+│   │   ├── config.py            # config.toml, DPAPI через platform/dpapi.py
+│   │   ├── capture.py           # захват области, хеш
+│   │   ├── ocr.py               # RapidOCR, блоки текста
+│   │   ├── cache.py             # SQLite, LRU 200 МБ
+│   │   ├── render.py            # заливка фона, контраст, кегль, наложение
+│   │   ├── logging_setup.py     # логирование в файл
+│   │   └── translate/
+│   │       ├── __init__.py      # интерфейс провайдера, классы ошибок
+│   │       ├── google.py        # Google через deep-translator
+│   │       └── openai_compat.py # OpenAI-совместимый API через httpx
+│   ├── pipeline/
+│   │   ├── __init__.py
+│   │   ├── statuses.py          # статусы Q19, status_for_error_kind
+│   │   └── pipeline.py          # PipelineResult, TranslationPipeline, create_provider
+│   ├── platform/                # OS-специфичный код
+│   │   ├── __init__.py
+│   │   ├── dpi.py               # per-monitor DPI awareness
+│   │   ├── single_instance.py   # мьютекс, локальный сервер активации
+│   │   ├── dpapi.py             # шифрование ключа LLM
+│   │   └── win32.py             # физические координаты, click-through, RegisterHotKey
+│   └── ui/                      # интерфейс PySide6
+│       ├── __init__.py
+│       ├── constants.py         # цвета, размеры, заголовки
+│       ├── app.py               # QApplication, проводка компонентов
+│       ├── tray.py              # иконка и меню трея
+│       ├── settings_apply.py    # сохранение и применение настроек
+│       ├── lens.py              # окно линзы
+│       ├── selection_overlay.py # оверлей выделения области
+│       ├── region_controller.py # запуск конвейера для выделения
+│       ├── panel.py             # панель отдельного перевода
+│       ├── settings_window.py   # окно настроек
+│       └── hotkeys.py           # глобальные хоткеи
 ├── tests/
+│   ├── conftest.py
+│   ├── core/
+│   ├── pipeline/
+│   ├── ui/
+│   └── platform/
 ├── pyproject.toml
 └── uv.lock
 ```

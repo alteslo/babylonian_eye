@@ -2,8 +2,8 @@
 
 Правила ведения: отметки `[x]` ставятся после выполнения задачи с указанием даты и хеша коммита. Статусы этапов: `не начат`, `в работе`, `сделан`. После каждой сессии обновляются поля «Текущий этап» и «Следующий шаг».
 
-- Текущий этап: 7 — Отдельный режим перевода (сделан 2026-12-22).
-- Следующий шаг: этап 7.5 — Рефакторинг структуры (выполняется в отдельной сессии после команды пользователя).
+- Текущий этап: 7.5 — Рефакторинг структуры (сделан 2026-12-22).
+- Следующий шаг: этап 7.6 — Сверка функционала и исправление дефектов (выполняется в отдельной сессии после команды пользователя).
 
 ## Статусы этапов
 
@@ -17,7 +17,7 @@
 | 5 — Линза: рамка, остановка курсора, статусы | сделан | 2026-12-22 | 2026-12-22 |
 | 6 — Хоткеи, трей, окно настроек | сделан | 2026-12-22 | 2026-12-22 |
 | 7 — Отдельный режим перевода | сделан | 2026-12-22 | 2026-12-22 |
-| 7.5 — Рефакторинг структуры | не начат | | |
+| 7.5 — Рефакторинг структуры | сделан | 2026-12-22 | 2026-12-22 |
 | 7.6 — Сверка функционала и исправление дефектов | не начат | | |
 | 8 — Упаковка PyInstaller | не начат | | |
 | 9 — Проверка в Tabletop Simulator | не начат | | |
@@ -83,11 +83,11 @@
 
 ### Этап 7.5 — Рефакторинг структуры
 
-- [ ] 7.5.1 Каркас подпакетов и перенос `core/` (`models.py`, `constants.py`, `paths.py`, `config.py`, `capture.py`, `ocr.py`, `cache.py`, `render.py`, `logging_setup.py`, `translate/`), обновление импортов и `tests/core/`
-- [ ] 7.5.2 Выделение `pipeline/statuses.py` и `pipeline/pipeline.py` из `lens.py`, обновление импортов и `tests/pipeline/`
-- [ ] 7.5.3 Выделение `platform/dpapi.py` и `platform/win32.py`, перенос `dpi.py` и `single_instance.py`, удаление `ctypes` из `core/` и `ui/`, `tests/platform/`
-- [ ] 7.5.4 Разбиение UI на `ui/app.py`, `ui/tray.py`, `ui/settings_apply.py`, `ui/lens.py`, `ui/selection_overlay.py`, `ui/region_controller.py`, `ui/panel.py`, `ui/settings_window.py`, `ui/hotkeys.py`, `ui/constants.py`, обновление `tests/ui/`
-- [ ] 7.5.5 Обновление `AGENTS.md` и архитектурной схемы `agent/PLAN.md`
+- [x] 7.5.1 Каркас подпакетов и перенос `core/` (`models.py`, `constants.py`, `paths.py`, `config.py`, `capture.py`, `ocr.py`, `cache.py`, `render.py`, `logging_setup.py`, `translate/`), обновление импортов и `tests/core/` — 2026-12-22
+- [x] 7.5.2 Выделение `pipeline/statuses.py` и `pipeline/pipeline.py` из `lens.py`, обновление импортов и `tests/pipeline/` — 2026-12-22
+- [x] 7.5.3 Выделение `platform/dpapi.py` и `platform/win32.py`, перенос `dpi.py` и `single_instance.py`, удаление `ctypes` из `core/` и `ui/`, `tests/platform/` — 2026-12-22
+- [x] 7.5.4 Разбиение UI на `ui/app.py`, `ui/tray.py`, `ui/settings_apply.py`, `ui/lens.py`, `ui/selection_overlay.py`, `ui/region_controller.py`, `ui/panel.py`, `ui/settings_window.py`, `ui/hotkeys.py`, `ui/constants.py`, обновление `tests/ui/` — 2026-12-22
+- [x] 7.5.5 Обновление `AGENTS.md` и архитектурной схемы `agent/PLAN.md` — 2026-12-22
 
 ### Этап 7.6 — Сверка функционала и исправление дефектов
 
@@ -151,3 +151,4 @@
 | 2026-12-22 | Опрос по исправлению дефектов | Проведён опрос Q1–Q16, создан `agent/grilling/bugfix.md`, этап 7.6 добавлен в `agent/PLAN.md` и `agent/PROGRESS.md` | Документы созданы, код не изменялся |
 | 2026-12-22 | Этап 7 | Реализованы `region.py` (`SelectionOverlay`: полноэкранный оверлей, рамка выделения, отмена по `Esc`, физические координаты; `RegionTranslationController`: запуск конвейера в фоне, очередь выделений, статусы и результат), `panel.py` (`PanelWindow`: оригинал и перевод двумя блоками, статус, кнопка «Копировать перевод», окно поверх остальных); в `app.py` хоткей `Ctrl+Alt+T` открывает оверлей, результат перевода показывается в панели; добавлены `tests/test_region.py` и `tests/test_panel.py` | `uv run pytest`: 152 passed, 2 skipped; `ruff check` и `ruff format --check` по изменённым файлам без замечаний; запуск `main.py` в `QT_QPA_PLATFORM=offscreen` создаёт `config.toml`, `cache/` и лог; выделение области и панель на Windows вручную не проверены. Этап 7 завершён |
 | 2026-12-22 | Перенос журналов опросов | Каталог `agent/grilling/` переименован в `agent/adr/`; файлы переименованы в `0001-requirements.md`, `0002-refactoring.md`, `0003-bugfix.md`; добавлены `agent/adr/README.md`, `docs/README.md`, `docs/ADR.md`; `/agent` удалён из `.gitignore`; ссылки в `AGENTS.md` и `agent/PLAN.md` обновлены | Документы созданы, код не изменялся |
+| 2026-12-22 | Этап 7.5 | Пакет разделён на слои `core/`, `pipeline/`, `ui/`, `platform/`: созданы `core/models.py`, `core/constants.py`, `pipeline/statuses.py`, `pipeline/pipeline.py`, `platform/dpapi.py`, `platform/win32.py`, `ui/constants.py`, `ui/tray.py`, `ui/settings_apply.py`, `ui/selection_overlay.py`, `ui/region_controller.py`; перенесены `dpi.py`, `single_instance.py`, `lens.py`, `panel.py`, `settings_window.py`, `hotkeys.py`, `app.py`; удалены старые плоские модули; `ctypes` удалён из `core/` и `ui/`; тесты перенесены в `tests/core/`, `tests/pipeline/`, `tests/ui/`, `tests/platform/`; обновлены `AGENTS.md` и архитектурная схема `agent/PLAN.md` | `uv run pytest`: 151 passed, 2 skipped; `uv run ruff check` и `uv run ruff format --check` без замечаний; этап 7.5 завершён |

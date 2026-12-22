@@ -1,0 +1,54 @@
+"""Константы интерфейса: цвета, размеры, заголовки."""
+
+from PySide6.QtGui import QColor
+
+
+APP_TITLE = "babylonian_eye"
+LENS_TITLE_TEMPLATE = "babylonian_eye — {status}"
+PANEL_TITLE = "babylonian_eye — перевод области"
+SETTINGS_TITLE = "babylonian_eye — настройки"
+SELECTION_TITLE = "babylonian_eye — выделение области"
+TRAY_TOOLTIP = "babylonian_eye"
+
+ACCENT_COLOR = "#2b5797"
+TRAY_ICON_TEXT_COLOR = "white"
+LENS_TITLE_BACKGROUND = (30, 30, 30, 230)
+LENS_TITLE_TEXT_COLOR = "#f0f0f0"
+DIM_COLOR = QColor(0, 0, 0, 120)
+SELECTION_BORDER_COLOR = QColor(ACCENT_COLOR)
+
+BORDER_WIDTH = 6
+TITLE_HEIGHT = 28
+CORNER_SIZE = 16
+MIN_WIDTH = 2 * BORDER_WIDTH + 40
+MIN_HEIGHT = 2 * BORDER_WIDTH + TITLE_HEIGHT + 40
+CLICK_THROUGH_INTERVAL_MS = 50
+DWELL_MOVE_TOLERANCE = 2
+
+MIN_SELECTION_SIZE = 3
+SELECTION_BORDER_WIDTH = 2
+
+
+__all__ = [
+    "ACCENT_COLOR",
+    "APP_TITLE",
+    "BORDER_WIDTH",
+    "CLICK_THROUGH_INTERVAL_MS",
+    "CORNER_SIZE",
+    "DIM_COLOR",
+    "DWELL_MOVE_TOLERANCE",
+    "LENS_TITLE_BACKGROUND",
+    "LENS_TITLE_TEMPLATE",
+    "LENS_TITLE_TEXT_COLOR",
+    "MIN_HEIGHT",
+    "MIN_SELECTION_SIZE",
+    "MIN_WIDTH",
+    "PANEL_TITLE",
+    "SELECTION_BORDER_COLOR",
+    "SELECTION_BORDER_WIDTH",
+    "SELECTION_TITLE",
+    "SETTINGS_TITLE",
+    "TITLE_HEIGHT",
+    "TRAY_ICON_TEXT_COLOR",
+    "TRAY_TOOLTIP",
+]

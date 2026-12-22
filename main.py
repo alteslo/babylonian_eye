@@ -2,7 +2,7 @@
 
 import sys
 
-from babylonian_eye.app import main
+from babylonian_eye.ui.app import main
 
 
 if __name__ == "__main__":
