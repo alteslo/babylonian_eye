@@ -16,7 +16,7 @@ DEFAULT_MIN_FONT_SIZE = 8
 DEFAULT_MAX_FONT_SIZE = 64
 DEFAULT_PADDING = 2
 DEFAULT_BACKGROUND_MARGIN = 3
-LUMINANCE_THRESHOLD = 128.0
+LUMINANCE_THRESHOLD = 128_000
 ELLIPSIS = "…"
 
 
@@ -93,8 +93,9 @@ def choose_background_color(
 def choose_text_color(background: tuple[int, int, int]) -> tuple[int, int, int]:
     """Выбрать цвет текста (чёрный или белый) по яркости фона.
 
-    Яркость считается по формуле BT.601: `0.299 * R + 0.587 * G + 0.114 * B`.
-    Для фона с яркостью не ниже 128 возвращается чёрный текст, иначе белый.
+    Яркость считается по формуле BT.601 в тысячных долях:
+    `299 * R + 587 * G + 114 * B`. Для фона с яркостью не ниже 128000
+    возвращается чёрный текст, иначе белый.
 
     Args:
         background: Цвет фона `(blue, green, red)`.
@@ -103,7 +104,7 @@ def choose_text_color(background: tuple[int, int, int]) -> tuple[int, int, int]:
         `(0, 0, 0)` или `(255, 255, 255)`.
     """
     blue, green, red = background
-    luminance = 0.299 * red + 0.587 * green + 0.114 * blue
+    luminance = 299 * red + 587 * green + 114 * blue
     return (0, 0, 0) if luminance >= LUMINANCE_THRESHOLD else (255, 255, 255)
 
 
