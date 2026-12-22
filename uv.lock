@@ -25,6 +25,7 @@ dependencies = [
     { name = "mss" },
     { name = "numpy" },
     { name = "onnxruntime" },
+    { name = "pillow" },
     { name = "pyside6" },
     { name = "rapidocr" },
     { name = "tomli-w" },
@@ -32,7 +33,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "pillow" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -44,6 +44,7 @@ requires-dist = [
     { name = "mss", specifier = ">=10.2.0" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "onnxruntime", specifier = ">=1.32.0" },
+    { name = "pillow", specifier = ">=13.0.0" },
     { name = "pyside6", specifier = ">=6.12.1" },
     { name = "rapidocr", specifier = ">=3.10.1" },
     { name = "tomli-w", specifier = ">=1.2.0" },
@@ -51,7 +52,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "pillow", specifier = ">=13.0.0" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.8" },
 ]
