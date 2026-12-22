@@ -1,8 +1,10 @@
 """Настройка логирования приложения в файл `babylonian_eye.log`."""
 
 import logging
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+from babylonian_eye.core.constants import LOG_BACKUP_COUNT, LOG_MAX_BYTES
 from babylonian_eye.core.paths import ensure_data_dir, get_log_path
 
 
@@ -18,7 +20,7 @@ def setup_logging(level: int = logging.INFO) -> Path:
     root.setLevel(level)
     if any(getattr(handler, _HANDLER_MARKER, False) for handler in root.handlers):
         return log_path
-    handler = logging.FileHandler(log_path, encoding="utf-8")
+    handler = RotatingFileHandler(log_path, maxBytes=LOG_MAX_BYTES, backupCount=LOG_BACKUP_COUNT, encoding="utf-8")
     handler.setFormatter(logging.Formatter(LOG_FORMAT))
     setattr(handler, _HANDLER_MARKER, True)
     root.addHandler(handler)

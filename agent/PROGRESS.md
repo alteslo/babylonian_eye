@@ -2,7 +2,7 @@
 
 Правила ведения: отметки `[x]` ставятся после выполнения задачи с указанием даты и хеша коммита. Статусы этапов: `не начат`, `в работе`, `сделан`. После каждой сессии обновляются поля «Текущий этап» и «Следующий шаг».
 
-- Текущий этап: 7.6 — Сверка функционала и исправление дефектов (в работе с 2026-12-22; задачи 7.6.1–7.6.7 и 7.6.9 выполнены, ожидает ручной проверки 7.6.8 на Windows).
+- Текущий этап: 7.6 — Сверка функционала и исправление дефектов (в работе с 2026-12-22; задачи 7.6.1–7.6.7, 7.6.9 и 7.6.10 выполнены, ожидает ручной проверки 7.6.8 на Windows).
 - Следующий шаг: задача 7.6.8 — ручная проверка на Windows (хоткеи, окно настроек, DPAPI, панель отдельного перевода); после неё этап 7.6 перевести в статус `сделан` и начать этап 8.
 
 ## Статусы этапов
@@ -100,6 +100,7 @@
 - [x] 7.6.7 Статусы панели области, отмена выделения без открытия панели, хоткей обновления при скрытой линзе — 2026-12-22
 - [ ] 7.6.8 Ручная проверка на Windows: хоткеи, настройки, DPAPI, панель — не выполнено: требуется ручная проверка на Windows
 - [x] 7.6.9 Фиксация ограничений Q8/Q9/Q10 и итоговая проверка `pytest`/`ruff` — 2026-12-22
+- [x] 7.6.10 Ротация лога: `RotatingFileHandler` с `LOG_MAX_BYTES = 5 МБ` и `LOG_BACKUP_COUNT = 1`, тесты `tests/core/test_logging_setup.py` — 2026-12-22
 
 ### Этап 8 — Упаковка PyInstaller
 
@@ -159,3 +160,4 @@
 | 2026-12-22 | Перенос журналов опросов | Каталог `agent/grilling/` переименован в `agent/adr/`; файлы переименованы в `0001-requirements.md`, `0002-refactoring.md`, `0003-bugfix.md`; добавлены `agent/adr/README.md`, `docs/README.md`, `docs/ADR.md`; `/agent` удалён из `.gitignore`; ссылки в `AGENTS.md` и `agent/PLAN.md` обновлены | Документы созданы, код не изменялся |
 | 2026-12-22 | Этап 7.5 | Пакет разделён на слои `core/`, `pipeline/`, `ui/`, `platform/`: созданы `core/models.py`, `core/constants.py`, `pipeline/statuses.py`, `pipeline/pipeline.py`, `platform/dpapi.py`, `platform/win32.py`, `ui/constants.py`, `ui/tray.py`, `ui/settings_apply.py`, `ui/selection_overlay.py`, `ui/region_controller.py`; перенесены `dpi.py`, `single_instance.py`, `lens.py`, `panel.py`, `settings_window.py`, `hotkeys.py`, `app.py`; удалены старые плоские модули; `ctypes` удалён из `core/` и `ui/`; тесты перенесены в `tests/core/`, `tests/pipeline/`, `tests/ui/`, `tests/platform/`; обновлены `AGENTS.md` и архитектурная схема `agent/PLAN.md` | `uv run pytest`: 151 passed, 2 skipped; `uv run ruff check` и `uv run ruff format --check` без замечаний; этап 7.5 завершён |
 | 2026-12-22 | Этап 7.6 | Реализованы задачи 7.6.1–7.6.7 и 7.6.9: кэширование пустого OCR, `original_blocks` в `PipelineResult` и показ оригинала в панели при ошибке перевода, валидация настроек и кнопка «Удалить ключ», пустое поле хоткея как default, `ApplySettingsResult` с предупреждением о незарегистрированных хоткеях, мьютекс OCR в `TranslationPipeline`, `setup_logging` до DPI, атомарный `save_lens_geometry`, проверка значений `config.toml` с логом и default, показ панели по статусам области и пропуск обновления при скрытой линзе; ограничения Q8/Q9/Q10 зафиксированы в `docs/ADR.md`, `agent/adr/0003-bugfix.md` и `agent/PROGRESS.md`; задача 7.6.8 (ручная проверка на Windows) не выполнена — требуется Windows-сессия | `uv run pytest`: 169 passed, 2 skipped; `uv run ruff check .` и `uv run ruff format --check babylonian_eye tests` без замечаний; этап 7.6 остаётся в статусе `в работе` до выполнения 7.6.8 |
+| 2026-12-22 | Этап 7.6.10 | Проведён опрос ADR-0004 (Q1–Q4), создан `agent/adr/0004-log-rotation.md`; требование добавлено в `docs/ADR.md`, задача — в `agent/PLAN.md`; `logging_setup.py` переведён на `RotatingFileHandler` с `LOG_MAX_BYTES = 5 МБ` и `LOG_BACKUP_COUNT = 1` из `core/constants.py`; добавлен `tests/core/test_logging_setup.py` (ротация, параметры обработчика, идемпотентность) | `uv run pytest`: 172 passed, 2 skipped; `uv run ruff check` и `uv run ruff format --check` по изменённым файлам без замечаний |
