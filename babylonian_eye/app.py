@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QDialog, QMenu, QSystemTrayIcon
 
 from babylonian_eye.cache import TranslationCache
 from babylonian_eye.config import Config, ConfigError, DPAPIError, load_or_create_config, save_config
@@ -14,6 +14,7 @@ from babylonian_eye.dpi import enable_per_monitor_dpi_awareness
 from babylonian_eye.hotkeys import DEFAULT_HOTKEYS, HOTKEY_REFRESH, HOTKEY_REGION, HOTKEY_TOGGLE_LENS, HotkeyManager
 from babylonian_eye.lens import LensWindow, TranslationPipeline, create_provider
 from babylonian_eye.logging_setup import setup_logging
+from babylonian_eye.settings_window import SettingsWindow
 from babylonian_eye.single_instance import SingleInstance
 
 
@@ -174,7 +175,9 @@ def main() -> int:
         save_lens_geometry(config, x, y, width, height)
 
     def open_settings() -> None:
-        logger.info("Окно настроек будет подключено на этапе 6.3")
+        dialog = SettingsWindow(config, cache)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            logger.info("Настройки подтверждены; сохранение будет подключено на этапе 6.4")
 
     lens.geometry_changed.connect(save_geometry)
     single.activation_requested.connect(activate_lens)
