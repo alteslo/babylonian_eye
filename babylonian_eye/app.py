@@ -7,9 +7,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
+from babylonian_eye.cache import TranslationCache
 from babylonian_eye.config import ConfigError, load_or_create_config
 from babylonian_eye.dpi import enable_per_monitor_dpi_awareness
-from babylonian_eye.lens import LensWindow
+from babylonian_eye.lens import LensWindow, TranslationPipeline, create_provider
 from babylonian_eye.logging_setup import setup_logging
 from babylonian_eye.single_instance import SingleInstance
 
@@ -70,7 +71,9 @@ def main() -> int:
         single.release()
         return 1
 
-    lens = LensWindow(config)
+    cache = TranslationCache()
+    pipeline = TranslationPipeline(cache, provider_factory=lambda: create_provider(config))
+    lens = LensWindow(config, pipeline=pipeline)
     lens.hide()
 
     def activate_lens() -> None:
@@ -81,6 +84,7 @@ def main() -> int:
 
     single.activation_requested.connect(activate_lens)
     app.aboutToQuit.connect(single.release)
+    app.aboutToQuit.connect(cache.close)
     tray = _create_tray(app)
     logger.info("Приложение запущено в трее")
     result = app.exec()
