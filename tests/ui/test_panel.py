@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from babylonian_eye.core.models import CachedBlock, TextBlock  # noqa: E402
+from babylonian_eye.core.models import CachedBlock, Rect, TextBlock  # noqa: E402
 from babylonian_eye.pipeline.pipeline import PipelineResult  # noqa: E402
 from babylonian_eye.pipeline.statuses import STATUS_AUTH, STATUS_NO_TEXT, STATUS_READY  # noqa: E402
 from babylonian_eye.ui.constants import PANEL_TITLE  # noqa: E402
@@ -39,8 +39,8 @@ def test_panel_is_always_on_top_and_read_only(qapp: QApplication) -> None:
 def test_show_result_fills_both_blocks_in_order(qapp: QApplication) -> None:
     panel = PanelWindow()
     blocks = (
-        CachedBlock(rect=(0, 0, 10, 10), original="Hello", translation="Привет"),
-        CachedBlock(rect=(0, 10, 10, 20), original="World", translation="Мир"),
+        CachedBlock(rect=Rect(0, 0, 10, 10), original="Hello", translation="Привет"),
+        CachedBlock(rect=Rect(0, 10, 10, 20), original="World", translation="Мир"),
     )
     result = PipelineResult(status=STATUS_READY, blocks=blocks)
 
@@ -80,8 +80,8 @@ def test_show_result_error_keeps_status_and_disables_copy(qapp: QApplication) ->
 def test_show_result_error_keeps_recognized_original(qapp: QApplication) -> None:
     panel = PanelWindow()
     original = (
-        TextBlock(rect=(0, 0, 10, 10), text="Hello"),
-        TextBlock(rect=(0, 10, 10, 20), text="World"),
+        TextBlock(rect=Rect(0, 0, 10, 10), text="Hello"),
+        TextBlock(rect=Rect(0, 10, 10, 20), text="World"),
     )
 
     panel.show_result(PipelineResult(status=STATUS_AUTH, original_blocks=original, error_kind="auth"))
@@ -119,11 +119,11 @@ def test_panel_replaces_content_without_history(qapp: QApplication) -> None:
     panel = PanelWindow()
     first = PipelineResult(
         status=STATUS_READY,
-        blocks=(CachedBlock(rect=(0, 0, 10, 10), original="One", translation="Один"),),
+        blocks=(CachedBlock(rect=Rect(0, 0, 10, 10), original="One", translation="Один"),),
     )
     second = PipelineResult(
         status=STATUS_READY,
-        blocks=(CachedBlock(rect=(0, 0, 10, 10), original="Two", translation="Два"),),
+        blocks=(CachedBlock(rect=Rect(0, 0, 10, 10), original="Two", translation="Два"),),
     )
 
     panel.show_result(first)

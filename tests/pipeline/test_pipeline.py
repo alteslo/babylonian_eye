@@ -12,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from babylonian_eye.core.cache import TranslationCache  # noqa: E402
 from babylonian_eye.core.capture import CaptureResult  # noqa: E402
 from babylonian_eye.core.config import Config  # noqa: E402
-from babylonian_eye.core.models import CachedBlock, TextBlock  # noqa: E402
+from babylonian_eye.core.models import CachedBlock, Rect, TextBlock  # noqa: E402
 from babylonian_eye.core.translate import (  # noqa: E402
     AuthTranslationError,
     NetworkTranslationError,
@@ -90,7 +90,7 @@ def _make_pipeline(
 
 
 def test_pipeline_cache_miss_then_cache_hit(tmp_path: Path) -> None:
-    ocr = _FakeOcr([TextBlock(rect=(10, 10, 90, 40), text="Hello")])
+    ocr = _FakeOcr([TextBlock(rect=Rect(10, 10, 90, 40), text="Hello")])
     provider = _FakeProvider(["Привет"])
     pipeline, cache, _ = _make_pipeline(tmp_path, ocr, provider)
     statuses: list[str] = []
@@ -101,10 +101,10 @@ def test_pipeline_cache_miss_then_cache_hit(tmp_path: Path) -> None:
     assert result.status == STATUS_READY
     assert result.overlay is not None
     assert result.overlay.shape == (100, 200, 4)
-    assert result.blocks == (CachedBlock(rect=(10, 10, 90, 40), original="Hello", translation="Привет"),)
+    assert result.blocks == (CachedBlock(rect=Rect(10, 10, 90, 40), original="Hello", translation="Привет"),)
     assert ocr.calls == 1
     assert provider.calls == [["Hello"]]
-    assert cache.get("area-hash") == [CachedBlock(rect=(10, 10, 90, 40), original="Hello", translation="Привет")]
+    assert cache.get("area-hash") == [CachedBlock(rect=Rect(10, 10, 90, 40), original="Hello", translation="Привет")]
 
     statuses_second: list[str] = []
     second = pipeline.process(0, 0, 200, 100, on_status=statuses_second.append)
@@ -161,7 +161,7 @@ def test_pipeline_caches_empty_ocr_result(tmp_path: Path) -> None:
     ],
 )
 def test_pipeline_maps_translation_errors(tmp_path: Path, error: Exception, expected_status: str, expected_kind: str) -> None:
-    ocr = _FakeOcr([TextBlock(rect=(10, 10, 90, 40), text="Hello")])
+    ocr = _FakeOcr([TextBlock(rect=Rect(10, 10, 90, 40), text="Hello")])
     provider = _FakeProvider(error=error)
     pipeline, cache, _ = _make_pipeline(tmp_path, ocr, provider)
 
@@ -170,7 +170,7 @@ def test_pipeline_maps_translation_errors(tmp_path: Path, error: Exception, expe
     assert result.status == expected_status
     assert result.error_kind == expected_kind
     assert result.overlay is None
-    assert result.original_blocks == (TextBlock(rect=(10, 10, 90, 40), text="Hello"),)
+    assert result.original_blocks == (TextBlock(rect=Rect(10, 10, 90, 40), text="Hello"),)
     assert cache.get("area-hash") is None
     cache.close()
 
@@ -208,7 +208,7 @@ def test_pipeline_serializes_ocr_initialization_and_recognition(tmp_path: Path) 
             self.release.wait(2.0)
             with self._lock:
                 self.active -= 1
-            return [TextBlock(rect=(0, 0, 10, 10), text="Hello")]
+            return [TextBlock(rect=Rect(0, 0, 10, 10), text="Hello")]
 
     cache = TranslationCache(tmp_path / "cache.sqlite3")
     ocr = _ConcurrentOcr()

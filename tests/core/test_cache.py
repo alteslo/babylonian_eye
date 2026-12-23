@@ -5,7 +5,7 @@ import pytest
 
 from babylonian_eye.core import paths
 from babylonian_eye.core.cache import CACHE_FILENAME, TranslationCache
-from babylonian_eye.core.models import CachedBlock
+from babylonian_eye.core.models import CachedBlock, Rect
 
 
 class _FakeClock:
@@ -19,13 +19,13 @@ class _FakeClock:
 
 
 def _large_blocks() -> list[CachedBlock]:
-    return [CachedBlock(rect=(0, 0, 100, 50), original="Hello", translation="x" * 8000)]
+    return [CachedBlock(rect=Rect(0, 0, 100, 50), original="Hello", translation="x" * 8000)]
 
 
 def test_put_and_get_hit(tmp_path: Path) -> None:
     blocks = [
-        CachedBlock(rect=(10, 20, 110, 60), original="Hello", translation="Привет"),
-        CachedBlock(rect=(10, 70, 200, 110), original="World", translation="Мир"),
+        CachedBlock(rect=Rect(10, 20, 110, 60), original="Hello", translation="Привет"),
+        CachedBlock(rect=Rect(10, 70, 200, 110), original="World", translation="Мир"),
     ]
     with TranslationCache(tmp_path / "cache.sqlite3", max_bytes=1024 * 1024) as cache:
         cache.put("hash-1", blocks)
@@ -40,8 +40,8 @@ def test_get_miss_returns_none(tmp_path: Path) -> None:
 
 
 def test_put_overwrites_existing_key(tmp_path: Path) -> None:
-    first = [CachedBlock(rect=(0, 0, 50, 20), original="Hello", translation="Привет")]
-    second = [CachedBlock(rect=(0, 0, 50, 20), original="Hello", translation="Здравствуйте")]
+    first = [CachedBlock(rect=Rect(0, 0, 50, 20), original="Hello", translation="Привет")]
+    second = [CachedBlock(rect=Rect(0, 0, 50, 20), original="Hello", translation="Здравствуйте")]
     with TranslationCache(tmp_path / "cache.sqlite3", max_bytes=1024 * 1024) as cache:
         cache.put("hash", first)
         cache.put("hash", second)
@@ -59,7 +59,7 @@ def test_empty_block_list_is_cached(tmp_path: Path) -> None:
 
 def test_persists_between_instances(tmp_path: Path) -> None:
     db_path = tmp_path / "cache.sqlite3"
-    blocks = [CachedBlock(rect=(5, 6, 105, 46), original="Card", translation="Карта")]
+    blocks = [CachedBlock(rect=Rect(5, 6, 105, 46), original="Card", translation="Карта")]
     first = TranslationCache(db_path, max_bytes=1024 * 1024)
     first.put("hash", blocks)
     first.close()

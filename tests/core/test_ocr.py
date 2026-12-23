@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
-from babylonian_eye.core.models import TextBlock
+from babylonian_eye.core.models import Rect, TextBlock
 from babylonian_eye.core.ocr import (
     DEFAULT_MIN_CONFIDENCE,
     OcrEngine,
@@ -54,7 +54,7 @@ def _render_card(lines: list[str], width: int = 600, height: int = 300) -> np.nd
 
 def test_polygon_to_rect_rounds_outward_and_clamps() -> None:
     polygon = np.array([[-5.2, 3.4], [20.1, 3.4], [20.1, 30.8], [-5.2, 30.8]])
-    assert polygon_to_rect(polygon, 15, 25) == (0, 3, 15, 25)
+    assert polygon_to_rect(polygon, 15, 25) == Rect(0, 3, 15, 25)
 
 
 def test_blocks_from_output_filters_by_confidence_and_empty_text() -> None:
@@ -70,7 +70,7 @@ def test_blocks_from_output_filters_by_confidence_and_empty_text() -> None:
 
     blocks = blocks_from_output(boxes, texts, scores, 100, 100)
 
-    assert blocks == [TextBlock(rect=(0, 0, 10, 10), text="one")]
+    assert blocks == [TextBlock(rect=Rect(0, 0, 10, 10), text="one")]
 
 
 def test_blocks_from_output_sorts_top_to_bottom_then_left_to_right() -> None:
@@ -111,7 +111,7 @@ def test_ocr_engine_uses_injected_engine() -> None:
 
     blocks = engine.recognize(image)
 
-    assert blocks == [TextBlock(rect=(5, 6, 25, 16), text="hello")]
+    assert blocks == [TextBlock(rect=Rect(5, 6, 25, 16), text="hello")]
     assert len(fake.calls) == 1
 
 
@@ -130,10 +130,9 @@ def test_ocr_recognizes_synthetic_card_and_meets_time_budget(ocr_engine: OcrEngi
     assert len(blocks) == 2
     assert "hello" in texts[0]
     assert "card" in texts[1]
-    assert blocks[0].rect[1] < blocks[1].rect[1]
+    assert blocks[0].rect.top < blocks[1].rect.top
     for block in blocks:
-        left, top, right, bottom = block.rect
-        assert 0 <= left < right <= image.shape[1]
-        assert 0 <= top < bottom <= image.shape[0]
+        assert 0 <= block.rect.left < block.rect.right <= image.shape[1]
+        assert 0 <= block.rect.top < block.rect.bottom <= image.shape[0]
     details = ", ".join(f"{timing:.3f}" for timing in timings)
     assert elapsed < 1.5, f"Медиана распознавания {elapsed:.3f} с, замеры: {details} с"

@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from PIL import ImageFont
 
-from babylonian_eye.core.models import CachedBlock
+from babylonian_eye.core.models import CachedBlock, Rect
 from babylonian_eye.core.render import (
     DEFAULT_MIN_FONT_SIZE,
     TextLayout,
@@ -30,10 +30,9 @@ def _changed_mask(source: np.ndarray, result: np.ndarray) -> np.ndarray:
     return np.any(source != result, axis=2)
 
 
-def _rect_mask(shape: tuple[int, int], rect: tuple[int, int, int, int]) -> np.ndarray:
-    left, top, right, bottom = rect
+def _rect_mask(shape: tuple[int, int], rect: Rect) -> np.ndarray:
     mask = np.zeros(shape, dtype=bool)
-    mask[top:bottom, left:right] = True
+    mask[rect.top : rect.bottom, rect.left : rect.right] = True
     return mask
 
 
@@ -49,13 +48,13 @@ def test_choose_background_color_uses_median_around_rect() -> None:
     image[27, 30] = (0, 0, 0)
     image[70, 50] = (0, 0, 0)
 
-    assert choose_background_color(image, (30, 30, 70, 70)) == (200, 220, 240)
+    assert choose_background_color(image, Rect(30, 30, 70, 70)) == (200, 220, 240)
 
 
 def test_choose_background_color_falls_back_to_whole_image() -> None:
     image = _card(10, 10, color=(50, 60, 70))
 
-    assert choose_background_color(image, (0, 0, 10, 10)) == (50, 60, 70)
+    assert choose_background_color(image, Rect(0, 0, 10, 10)) == (50, 60, 70)
 
 
 @pytest.mark.parametrize(
@@ -110,36 +109,36 @@ def test_wrap_text_preserves_explicit_newlines() -> None:
 def test_fit_text_reduces_font_for_smaller_rect() -> None:
     text = "Перевод карточки с достаточно длинным текстом"
 
-    large = fit_text(text, (0, 0, 400, 120))
-    small = fit_text(text, (0, 0, 200, 60))
+    large = fit_text(text, Rect(0, 0, 400, 120))
+    small = fit_text(text, Rect(0, 0, 200, 60))
 
     assert isinstance(large, TextLayout)
     assert small.font_size < large.font_size
-    for layout, rect in ((large, (0, 0, 400, 120)), (small, (0, 0, 200, 60))):
+    for layout, rect in ((large, Rect(0, 0, 400, 120)), (small, Rect(0, 0, 200, 60))):
         font = _font(layout.font_size)
-        inner_width = rect[2] - rect[0] - 4
-        inner_height = rect[3] - rect[1] - 4
+        inner_width = rect.width - 4
+        inner_height = rect.height - 4
         assert len(layout.lines) * layout.line_height <= inner_height
         for line in layout.lines:
             assert font.getlength(line) <= inner_width
 
 
 def test_fit_text_truncates_with_ellipsis_when_no_space() -> None:
-    rect = (10, 10, 100, 40)
+    rect = Rect(10, 10, 100, 40)
     text = "Очень длинный текст перевода, который не помещается в маленький блок"
 
     layout = fit_text(text, rect)
 
     assert layout.font_size == DEFAULT_MIN_FONT_SIZE
     assert layout.lines[-1].endswith("…")
-    assert len(layout.lines) * layout.line_height <= rect[3] - rect[1] - 4
+    assert len(layout.lines) * layout.line_height <= rect.height - 4
     font = _font(layout.font_size)
     for line in layout.lines:
-        assert font.getlength(line) <= rect[2] - rect[0] - 4
+        assert font.getlength(line) <= rect.width - 4
 
 
 def test_fit_text_handles_empty_text() -> None:
-    layout = fit_text("   ", (0, 0, 100, 50))
+    layout = fit_text("   ", Rect(0, 0, 100, 50))
 
     assert layout.lines == ()
     assert layout.line_height == 0
@@ -147,14 +146,14 @@ def test_fit_text_handles_empty_text() -> None:
 
 def test_fit_text_rejects_invalid_rect() -> None:
     with pytest.raises(ValueError):
-        fit_text("Текст", (10, 10, 10, 50))
+        fit_text("Текст", Rect(10, 10, 10, 50))
 
 
 def test_render_blocks_fills_background_and_draws_text_inside_block() -> None:
     background = (210, 225, 240)
     image = _card(400, 200, color=background)
     original = image.copy()
-    rect = (20, 20, 320, 100)
+    rect = Rect(20, 20, 320, 100)
     block = CachedBlock(rect=rect, original="Play a card", translation="Сыграйте карточку из руки")
 
     result = render_blocks(image, [block])
@@ -166,19 +165,19 @@ def test_render_blocks_fills_background_and_draws_text_inside_block() -> None:
     assert changed.any()
     assert not (changed & ~_rect_mask(changed.shape, rect)).any()
 
-    region = result[rect[1] : rect[3], rect[0] : rect[2]]
+    region = result[rect.top : rect.bottom, rect.left : rect.right]
     assert np.any(np.all(region == background, axis=2))
     assert np.count_nonzero(np.all(region == (0, 0, 0), axis=2)) > 50
 
 
 def test_render_blocks_uses_white_text_on_dark_background() -> None:
     image = _card(300, 150, color=(20, 20, 20))
-    rect = (10, 10, 280, 80)
+    rect = Rect(10, 10, 280, 80)
     block = CachedBlock(rect=rect, original="Dark card", translation="Тёмная карточка")
 
     result = render_blocks(image, [block])
 
-    region = result[rect[1] : rect[3], rect[0] : rect[2]]
+    region = result[rect.top : rect.bottom, rect.left : rect.right]
     assert np.any(np.all(region == (255, 255, 255), axis=2))
     assert not np.any(np.all(region == (0, 0, 0), axis=2))
 
@@ -187,15 +186,15 @@ def test_render_blocks_clips_rects_outside_image() -> None:
     image = _card(100, 100, color=(220, 220, 220))
     original = image.copy()
     blocks = [
-        CachedBlock(rect=(-20, -10, 50, 40), original="Edge", translation="Край"),
-        CachedBlock(rect=(500, 500, 600, 600), original="Outside", translation="Снаружи"),
+        CachedBlock(rect=Rect(-20, -10, 50, 40), original="Edge", translation="Край"),
+        CachedBlock(rect=Rect(500, 500, 600, 600), original="Outside", translation="Снаружи"),
     ]
 
     result = render_blocks(image, blocks)
 
     changed = _changed_mask(image, result)
     assert changed.any()
-    assert not (changed & ~_rect_mask(changed.shape, (0, 0, 50, 40))).any()
+    assert not (changed & ~_rect_mask(changed.shape, Rect(0, 0, 50, 40))).any()
     assert np.array_equal(image, original)
 
 
@@ -208,7 +207,7 @@ def test_make_overlay_copies_only_block_rectangles() -> None:
     rendered = np.zeros((40, 60, 3), dtype=np.uint8)
     rendered[:] = (10, 20, 30)
     rendered[10:20, 15:35] = (200, 100, 50)
-    blocks = [CachedBlock(rect=(15, 10, 35, 20), original="a", translation="б")]
+    blocks = [CachedBlock(rect=Rect(15, 10, 35, 20), original="a", translation="б")]
 
     overlay = make_overlay(rendered, blocks)
 
@@ -223,9 +222,9 @@ def test_make_overlay_copies_only_block_rectangles() -> None:
 def test_make_overlay_clips_blocks_to_image_bounds() -> None:
     rendered = np.full((10, 10, 3), 7, dtype=np.uint8)
     blocks = [
-        CachedBlock(rect=(-5, -5, 5, 5), original="a", translation="б"),
-        CachedBlock(rect=(8, 8, 20, 20), original="b", translation="в"),
-        CachedBlock(rect=(20, 20, 30, 30), original="c", translation="г"),
+        CachedBlock(rect=Rect(-5, -5, 5, 5), original="a", translation="б"),
+        CachedBlock(rect=Rect(8, 8, 20, 20), original="b", translation="в"),
+        CachedBlock(rect=Rect(20, 20, 30, 30), original="c", translation="г"),
     ]
 
     overlay = make_overlay(rendered, blocks)

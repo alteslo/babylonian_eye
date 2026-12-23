@@ -27,7 +27,7 @@ babylonian_eye/ (корень репозитория)
 │   ├── core/                    # логика без PySide6
 │   │   ├── __init__.py
 │   │   ├── constants.py         # провайдеры, хоткеи, значения конфигурации, таймауты, лимит кэша
-│   │   ├── models.py            # TextBlock, CachedBlock
+│   │   ├── models.py            # Rect, TextBlock, CachedBlock
 │   │   ├── paths.py             # каталог данных: exe (frozen) или корень репозитория
 │   │   ├── config.py            # config.toml, DPAPI через platform/dpapi.py
 │   │   ├── capture.py           # захват области, хеш
@@ -187,6 +187,7 @@ babylonian_eye/ (корень репозитория)
 - 7.5.3 Выделить `platform/dpapi.py` и `platform/win32.py` (физические координаты, click-through, `RegisterHotKey`/`UnregisterHotKey`); перенести `dpi.py` и `single_instance.py` в `platform/`; убрать `ctypes` из `core/` и `ui/`; обновить тесты `tests/platform/`.
 - 7.5.4 Разбить UI: `ui/app.py`, `ui/tray.py`, `ui/settings_apply.py`, `ui/lens.py`, `ui/selection_overlay.py`, `ui/region_controller.py`, `ui/panel.py`, `ui/settings_window.py`, `ui/hotkeys.py`, `ui/constants.py`; обновить импорты и тесты `tests/ui/`.
 - 7.5.5 Обновить `AGENTS.md` (разделы «Структура и код» и «Обязательные документы»), архитектурную схему в `agent/PLAN.md` и при необходимости `agent/PROGRESS.md`.
+- 7.5.6 Ввести модель `Rect(NamedTuple)` в `core/models.py` и использовать её в `TextBlock`, `CachedBlock` и функциях слоя `core` (`ocr.py`, `render.py`, `cache.py`, `pipeline.py`); JSON-формат кэша не меняется; обновить тесты (ADR-0005/Q1–Q4).
 
 Проверка: `uv run pytest`; `uv run ruff check` и `uv run ruff format --check` по изменённым файлам.
 

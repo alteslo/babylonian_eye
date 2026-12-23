@@ -9,7 +9,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from babylonian_eye.core.constants import DEFAULT_MAX_BYTES
-from babylonian_eye.core.models import CachedBlock
+from babylonian_eye.core.models import CachedBlock, Rect
 from babylonian_eye.core.paths import get_cache_dir
 
 
@@ -52,7 +52,7 @@ def _decode_blocks(payload: str) -> list[CachedBlock]:
         translation = item.get("translation")
         if not isinstance(original, str) or not isinstance(translation, str):
             raise ValueError("Поля 'original' и 'translation' должны быть строками")
-        blocks.append(CachedBlock(rect=(rect[0], rect[1], rect[2], rect[3]), original=original, translation=translation))
+        blocks.append(CachedBlock(rect=Rect(*rect), original=original, translation=translation))
     return blocks
 
 

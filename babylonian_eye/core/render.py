@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from babylonian_eye.core.models import CachedBlock
+from babylonian_eye.core.models import CachedBlock, Rect
 
 
 DEFAULT_MIN_FONT_SIZE = 8
@@ -50,7 +50,7 @@ def default_font_path() -> Path:
 
 def choose_background_color(
     image: np.ndarray,
-    rect: tuple[int, int, int, int],
+    rect: Rect,
     margin: int = DEFAULT_BACKGROUND_MARGIN,
 ) -> tuple[int, int, int]:
     """Выбрать цвет фона блока по пикселям вокруг прямоугольника.
@@ -62,26 +62,25 @@ def choose_background_color(
 
     Args:
         image: Изображение BGR формы `(высота, ширина, 3)`.
-        rect: Прямоугольник `(left, top, right, bottom)` в пикселях; правая и
-            нижняя границы не включаются.
+        rect: Прямоугольник блока в пикселях; правая и нижняя границы не
+            включаются.
         margin: Толщина кольца в пикселях.
 
     Returns:
         Кортеж `(blue, green, red)`.
     """
     height, width = image.shape[:2]
-    left, top, right, bottom = rect
     margin = max(0, margin)
-    x0 = max(0, left - margin)
-    y0 = max(0, top - margin)
-    x1 = min(width, right + margin)
-    y1 = min(height, bottom + margin)
+    x0 = max(0, rect.left - margin)
+    y0 = max(0, rect.top - margin)
+    x1 = min(width, rect.right + margin)
+    y1 = min(height, rect.bottom + margin)
     region = image[y0:y1, x0:x1]
     mask = np.ones(region.shape[:2], dtype=bool)
-    inner_left = max(0, left - x0)
-    inner_top = max(0, top - y0)
-    inner_right = min(region.shape[1], right - x0)
-    inner_bottom = min(region.shape[0], bottom - y0)
+    inner_left = max(0, rect.left - x0)
+    inner_top = max(0, rect.top - y0)
+    inner_right = min(region.shape[1], rect.right - x0)
+    inner_bottom = min(region.shape[0], rect.bottom - y0)
     mask[inner_top:inner_bottom, inner_left:inner_right] = False
     ring = region[mask]
     if ring.size == 0:
@@ -191,15 +190,13 @@ def _truncate_with_ellipsis(font: ImageFont.FreeTypeFont, text: str, max_width: 
     return text[:low] + ELLIPSIS
 
 
-def _effective_padding(rect: tuple[int, int, int, int], padding: int) -> int:
-    width = rect[2] - rect[0]
-    height = rect[3] - rect[1]
-    return max(0, min(padding, (width - 1) // 2, (height - 1) // 2))
+def _effective_padding(rect: Rect, padding: int) -> int:
+    return max(0, min(padding, (rect.width - 1) // 2, (rect.height - 1) // 2))
 
 
 def fit_text(
     text: str,
-    rect: tuple[int, int, int, int],
+    rect: Rect,
     font_path: Path | None = None,
     min_font_size: int = DEFAULT_MIN_FONT_SIZE,
     max_font_size: int = DEFAULT_MAX_FONT_SIZE,
@@ -215,7 +212,7 @@ def fit_text(
 
     Args:
         text: Переведённый текст.
-        rect: Прямоугольник `(left, top, right, bottom)` в пикселях.
+        rect: Прямоугольник блока в пикселях.
         font_path: Путь к TTF-шрифту; по умолчанию встроенный Noto Sans.
         min_font_size: Минимальный кегль в пикселях.
         max_font_size: Максимальный кегль в пикселях.
@@ -227,9 +224,8 @@ def fit_text(
     Raises:
         ValueError: Ширина или высота прямоугольника не положительны.
     """
-    left, top, right, bottom = rect
-    width = right - left
-    height = bottom - top
+    width = rect.width
+    height = rect.height
     if width <= 0 or height <= 0:
         raise ValueError("Ширина и высота блока должны быть положительными")
     resolved_font = str(font_path if font_path is not None else default_font_path())
@@ -257,14 +253,14 @@ def fit_text(
     return TextLayout(font_size=min_font_size, lines=tuple(lines), line_height=line_height)
 
 
-def _clip_rect(rect: tuple[int, int, int, int], width: int, height: int) -> tuple[int, int, int, int] | None:
-    left = max(0, min(width, rect[0]))
-    top = max(0, min(height, rect[1]))
-    right = max(0, min(width, rect[2]))
-    bottom = max(0, min(height, rect[3]))
+def _clip_rect(rect: Rect, width: int, height: int) -> Rect | None:
+    left = max(0, min(width, rect.left))
+    top = max(0, min(height, rect.top))
+    right = max(0, min(width, rect.right))
+    bottom = max(0, min(height, rect.bottom))
     if right <= left or bottom <= top:
         return None
-    return left, top, right, bottom
+    return Rect(left=left, top=top, right=right, bottom=bottom)
 
 
 def _bgr_to_rgb(color: tuple[int, int, int]) -> tuple[int, int, int]:
@@ -304,17 +300,17 @@ def render_blocks(
             continue
         background = choose_background_color(image, clipped)
         foreground = choose_text_color(background)
-        draw.rectangle((clipped[0], clipped[1], clipped[2] - 1, clipped[3] - 1), fill=_bgr_to_rgb(background))
+        draw.rectangle((clipped.left, clipped.top, clipped.right - 1, clipped.bottom - 1), fill=_bgr_to_rgb(background))
         layout = fit_text(block.translation, clipped, font_path=Path(resolved_font))
         if not layout.lines:
             continue
         padding = _effective_padding(clipped, DEFAULT_PADDING)
-        inner_height = max(1, clipped[3] - clipped[1] - 2 * padding)
+        inner_height = max(1, clipped.height - 2 * padding)
         total_height = len(layout.lines) * layout.line_height
         offset_y = max(0, (inner_height - total_height) // 2)
         font = _load_font(resolved_font, layout.font_size)
-        x = clipped[0] + padding
-        y = clipped[1] + padding + offset_y
+        x = clipped.left + padding
+        y = clipped.top + padding + offset_y
         for index, line in enumerate(layout.lines):
             draw.text((x, y + index * layout.line_height), line, font=font, fill=_bgr_to_rgb(foreground), anchor="la")
     return np.ascontiguousarray(np.asarray(rgb)[:, :, ::-1])
@@ -342,14 +338,11 @@ def make_overlay(rendered_bgr: np.ndarray, blocks: list[CachedBlock] | tuple[Cac
     height, width = rendered_bgr.shape[:2]
     overlay = np.zeros((height, width, 4), dtype=np.uint8)
     for block in blocks:
-        left = max(0, min(width, block.rect[0]))
-        top = max(0, min(height, block.rect[1]))
-        right = max(0, min(width, block.rect[2]))
-        bottom = max(0, min(height, block.rect[3]))
-        if right <= left or bottom <= top:
+        clipped = _clip_rect(block.rect, width, height)
+        if clipped is None:
             continue
-        overlay[top:bottom, left:right, :3] = rendered_bgr[top:bottom, left:right, ::-1]
-        overlay[top:bottom, left:right, 3] = 255
+        overlay[clipped.top : clipped.bottom, clipped.left : clipped.right, :3] = rendered_bgr[clipped.top : clipped.bottom, clipped.left : clipped.right, ::-1]
+        overlay[clipped.top : clipped.bottom, clipped.left : clipped.right, 3] = 255
     return np.ascontiguousarray(overlay)
 
 

@@ -6,7 +6,7 @@ from collections.abc import Sequence
 import numpy as np
 from rapidocr import RapidOCR
 
-from babylonian_eye.core.models import TextBlock
+from babylonian_eye.core.models import Rect, TextBlock
 
 
 logger = logging.getLogger(__name__)
@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_MIN_CONFIDENCE = 0.5
 
 
-def polygon_to_rect(polygon: np.ndarray, width: int, height: int) -> tuple[int, int, int, int]:
+def polygon_to_rect(polygon: np.ndarray, width: int, height: int) -> Rect:
     """Преобразовать полигон из четырёх точек в ограничивающий прямоугольник.
 
     Args:
@@ -23,32 +23,31 @@ def polygon_to_rect(polygon: np.ndarray, width: int, height: int) -> tuple[int, 
         height: Высота изображения в пикселях.
 
     Returns:
-        Прямоугольник `(left, top, right, bottom)`, обрезанный по границам
-        изображения.
+        `Rect`, обрезанный по границам изображения.
     """
     points = np.asarray(polygon, dtype=np.float64).reshape(-1, 2)
     left = max(0, int(np.floor(points[:, 0].min())))
     top = max(0, int(np.floor(points[:, 1].min())))
     right = min(width, int(np.ceil(points[:, 0].max())))
     bottom = min(height, int(np.ceil(points[:, 1].max())))
-    return left, top, right, bottom
+    return Rect(left=left, top=top, right=right, bottom=bottom)
 
 
 def _sort_blocks(blocks: list[TextBlock]) -> list[TextBlock]:
-    ordered = sorted(blocks, key=lambda block: (block.rect[1], block.rect[0]))
+    ordered = sorted(blocks, key=lambda block: (block.rect.top, block.rect.left))
     rows: list[list[TextBlock]] = []
     for block in ordered:
         if rows:
             row = rows[-1]
-            row_top = min(item.rect[1] for item in row)
-            row_bottom = max(item.rect[3] for item in row)
-            overlap = min(row_bottom, block.rect[3]) - max(row_top, block.rect[1])
-            min_height = min(row_bottom - row_top, block.rect[3] - block.rect[1])
+            row_top = min(item.rect.top for item in row)
+            row_bottom = max(item.rect.bottom for item in row)
+            overlap = min(row_bottom, block.rect.bottom) - max(row_top, block.rect.top)
+            min_height = min(row_bottom - row_top, block.rect.height)
             if min_height > 0 and overlap >= 0.5 * min_height:
                 row.append(block)
                 continue
         rows.append([block])
-    return [block for row in rows for block in sorted(row, key=lambda item: item.rect[0])]
+    return [block for row in rows for block in sorted(row, key=lambda item: item.rect.left)]
 
 
 def blocks_from_output(

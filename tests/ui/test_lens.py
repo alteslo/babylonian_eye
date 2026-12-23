@@ -13,7 +13,7 @@ from PySide6.QtGui import QMouseEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from babylonian_eye.core.config import Config  # noqa: E402
-from babylonian_eye.core.models import CachedBlock  # noqa: E402
+from babylonian_eye.core.models import CachedBlock, Rect  # noqa: E402
 from babylonian_eye.pipeline.pipeline import PipelineResult  # noqa: E402
 from babylonian_eye.pipeline.statuses import (  # noqa: E402
     Q19_STATUSES,
@@ -55,7 +55,7 @@ def test_lens_window_restores_geometry_and_title(qapp: QApplication) -> None:
 def test_lens_window_updates_status_and_clears_translation(qapp: QApplication) -> None:
     lens = LensWindow(Config(lens_width=300, lens_height=200))
     image = np.full((100, 200, 3), 220, dtype=np.uint8)
-    blocks = [CachedBlock(rect=(10, 10, 90, 40), original="Hello", translation="Привет")]
+    blocks = [CachedBlock(rect=Rect(10, 10, 90, 40), original="Hello", translation="Привет")]
 
     lens.set_status(STATUS_RECOGNIZING)
     lens.set_translation(image, blocks)
@@ -73,7 +73,7 @@ def test_lens_window_updates_status_and_clears_translation(qapp: QApplication) -
 def test_lens_window_empty_blocks_clear_translation(qapp: QApplication) -> None:
     lens = LensWindow(Config())
     image = np.zeros((20, 20, 3), dtype=np.uint8)
-    lens.set_translation(image, [CachedBlock(rect=(0, 0, 5, 5), original="a", translation="б")])
+    lens.set_translation(image, [CachedBlock(rect=Rect(0, 0, 5, 5), original="a", translation="б")])
     assert lens.translation_visible
 
     lens.set_translation(image, [])
@@ -230,7 +230,7 @@ class _FakePipeline:
         if callable(on_status):
             on_status(STATUS_TRANSLATING)
         overlay = np.zeros((max(1, height), max(1, width), 4), dtype=np.uint8)
-        blocks = (CachedBlock(rect=(0, 0, min(10, width), min(10, height)), original="a", translation="б"),)
+        blocks = (CachedBlock(rect=Rect(0, 0, min(10, width), min(10, height)), original="a", translation="б"),)
         return PipelineResult(status=STATUS_READY, overlay=overlay, blocks=blocks)
 
 
@@ -253,7 +253,7 @@ class _GatedPipeline:
             on_status(STATUS_TRANSLATING)
         self.release.wait(2.0)
         overlay = np.zeros((max(1, height), max(1, width), 4), dtype=np.uint8)
-        blocks = (CachedBlock(rect=(0, 0, min(10, width), min(10, height)), original="a", translation="б"),)
+        blocks = (CachedBlock(rect=Rect(0, 0, min(10, width), min(10, height)), original="a", translation="б"),)
         return PipelineResult(status=STATUS_READY, overlay=overlay, blocks=blocks)
 
 
@@ -261,7 +261,7 @@ def test_original_remains_visible_until_translation_ready(qapp: QApplication) ->
     pipeline = _GatedPipeline()
     lens = LensWindow(Config(lens_x=100, lens_y=100, lens_width=400, lens_height=300), pipeline=pipeline)  # type: ignore[arg-type]
     image = np.full((100, 200, 3), 220, dtype=np.uint8)
-    old_blocks = [CachedBlock(rect=(10, 10, 90, 40), original="Old", translation="Старый")]
+    old_blocks = [CachedBlock(rect=Rect(10, 10, 90, 40), original="Old", translation="Старый")]
     lens.set_translation(image, old_blocks)
     assert lens.translation_visible
 
@@ -291,7 +291,7 @@ def test_original_remains_visible_until_translation_ready(qapp: QApplication) ->
 def test_non_ready_results_keep_original_visible(qapp: QApplication) -> None:
     lens = LensWindow(Config(lens_x=100, lens_y=100, lens_width=400, lens_height=300))
     image = np.full((100, 200, 3), 220, dtype=np.uint8)
-    blocks = [CachedBlock(rect=(10, 10, 90, 40), original="Hello", translation="Привет")]
+    blocks = [CachedBlock(rect=Rect(10, 10, 90, 40), original="Hello", translation="Привет")]
     for status in (STATUS_NO_TEXT, STATUS_NETWORK, STATUS_AUTH, STATUS_ERROR):
         lens.set_translation(image, blocks)
         assert lens.translation_visible

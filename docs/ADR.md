@@ -201,6 +201,24 @@ agent/adr/
 | ADR-0004/Q3 | Размещение констант | Константы `LOG_MAX_BYTES` и `LOG_BACKUP_COUNT` в `babylonian_eye/core/constants.py`; `logging_setup.py` импортирует их. |
 | ADR-0004/Q4 | Объём изменений | Требование добавлено в `docs/ADR.md` и реализовано в `logging_setup.py` с тестом. |
 
+## ADR-0005 — Модель прямоугольника блока
+
+Дата: 2026-12-23. Формат: один вопрос — один ответ.
+
+### Исходное состояние
+
+Поле `rect` в `TextBlock` и `CachedBlock` (`babylonian_eye/core/models.py`) имеет тип `tuple[int, int, int, int]`; порядок элементов `(left, top, right, bottom)` описан только в docstring. Модули `core/ocr.py`, `core/render.py`, `core/cache.py` и тесты обращаются к элементам по индексу и распаковывают кортеж. В `platform/win32.py` и `ui/` используется другая конвенция прямоугольника области экрана — `(left, top, width, height)`.
+
+### Решения
+
+| ID | Вопрос | Решение |
+|---|--------|---------|
+| ADR-0005/Q1 | Форма типа прямоугольника | `Rect(NamedTuple)` в `core/models.py` с полями `left`, `top`, `right`, `bottom`. |
+| ADR-0005/Q2 | Область применения `Rect` | `Rect` во всех функциях слоя `core`, работающих с блоками (`ocr.py`, `render.py`, `cache.py`, `pipeline.py`); `platform/` и `ui/` не меняются; `TranslationPipeline.process(left, top, width, height)` остаётся с четырьмя аргументами. |
+| ADR-0005/Q3 | Формат `rect` в JSON-кэше | Список `[left, top, right, bottom]`; `_decode_blocks` создаёт `Rect(*rect)`. |
+| ADR-0005/Q4 | Свойства и проверки `Rect` | Свойства `width` и `height`; проверок в конструкторе нет. |
+| ADR-0005/Q5 | Фиксация решения | Журнал `agent/adr/0005-rect-model.md`, раздел `ADR-0005` в `docs/ADR.md`, задача `7.5.6` в `agent/PLAN.md` и `agent/PROGRESS.md`. |
+
 ## Поправки
 
 Изменения решений вносят в раздел «Поправки» соответствующего журнала в `agent/adr/` в формате: дата, номер вопроса, новое решение, причина. Затем решение обновляют в этом файле.

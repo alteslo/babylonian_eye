@@ -10,7 +10,7 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, Qt  # noqa: E402
 from PySide6.QtGui import QMouseEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from babylonian_eye.core.models import CachedBlock  # noqa: E402
+from babylonian_eye.core.models import CachedBlock, Rect  # noqa: E402
 from babylonian_eye.pipeline.pipeline import PipelineResult  # noqa: E402
 from babylonian_eye.pipeline.statuses import STATUS_READY, STATUS_TRANSLATING  # noqa: E402
 from babylonian_eye.ui.region_controller import RegionTranslationController  # noqa: E402
@@ -38,7 +38,7 @@ class _FakePipeline:
             on_status(STATUS_TRANSLATING)
         if self.gate is not None:
             self.gate.wait(2.0)
-        blocks = (CachedBlock(rect=(0, 0, min(10, width), min(10, height)), original="Hello", translation="Привет"),)
+        blocks = (CachedBlock(rect=Rect(0, 0, min(10, width), min(10, height)), original="Hello", translation="Привет"),)
         return PipelineResult(status=STATUS_READY, blocks=blocks)
 
 

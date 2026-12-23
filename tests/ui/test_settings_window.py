@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from babylonian_eye.core.cache import TranslationCache  # noqa: E402
 from babylonian_eye.core.config import Config
-from babylonian_eye.core.models import CachedBlock  # noqa: E402
+from babylonian_eye.core.models import CachedBlock, Rect  # noqa: E402
 from babylonian_eye.ui.constants import MIN_HEIGHT, MIN_WIDTH  # noqa: E402
 from babylonian_eye.ui.settings_window import SettingsWindow  # noqa: E402
 
@@ -181,7 +181,7 @@ def test_delete_key_button_clears_saved_key_until_new_key_entered(qapp: QApplica
 
 def test_clear_cache_empties_cache_and_updates_label(qapp: QApplication, tmp_path: Path) -> None:
     cache = TranslationCache(tmp_path / "cache.sqlite3")
-    cache.put("key", [CachedBlock(rect=(0, 0, 10, 10), original="a", translation="б")])
+    cache.put("key", [CachedBlock(rect=Rect(0, 0, 10, 10), original="a", translation="б")])
     window = SettingsWindow(Config(), cache=cache)
     assert window.clear_cache_button.isEnabled()
     assert "Записей: 1" in window.cache_status_label.text()
