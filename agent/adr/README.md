@@ -20,3 +20,4 @@
 | ADR-0003 | [0003-bugfix.md](0003-bugfix.md) | 2026-12-22 | Сверка функционала и исправление дефектов | Q1–Q16 | действует |
 | ADR-0004 | [0004-log-rotation.md](0004-log-rotation.md) | 2026-12-22 | Ротация файла лога | Q1–Q4 | действует |
 | ADR-0005 | [0005-rect-model.md](0005-rect-model.md) | 2026-12-23 | Модель прямоугольника блока | Q1–Q5 | действует |
+| ADR-0006 | [0006-local-translation.md](0006-local-translation.md) | 2026-12-23 | Замена Google Translate на локальный перевод (Argos Translate) | Q1–Q11, Q13 | действует |

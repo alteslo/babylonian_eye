@@ -3,7 +3,7 @@
 Правила ведения: отметки `[x]` ставятся после выполнения задачи с указанием даты и хеша коммита. Статусы этапов: `не начат`, `в работе`, `сделан`. После каждой сессии обновляются поля «Текущий этап» и «Следующий шаг».
 
 - Текущий этап: 7.6 — Сверка функционала и исправление дефектов (в работе с 2026-12-22; задачи 7.6.1–7.6.7, 7.6.9 и 7.6.10 выполнены, ожидает ручной проверки 7.6.8 на Windows).
-- Следующий шаг: задача 7.6.8 — ручная проверка на Windows (хоткеи, окно настроек, DPAPI, панель отдельного перевода); после неё этап 7.6 перевести в статус `сделан` и начать этап 8.
+- Следующий шаг: задача 7.6.8 — ручная проверка на Windows (хоткеи, окно настроек, DPAPI, панель отдельного перевода); после неё этап 7.6 перевести в статус `сделан`, затем выполнить этап 7.7 (локальный перевод Argos Translate, ADR-0006) и перейти к этапу 8.
 
 ## Статусы этапов
 
@@ -19,6 +19,7 @@
 | 7 — Отдельный режим перевода | сделан | 2026-12-22 | 2026-12-22 |
 | 7.5 — Рефакторинг структуры | сделан | 2026-12-22 | 2026-12-22 |
 | 7.6 — Сверка функционала и исправление дефектов | в работе | 2026-12-22 | |
+| 7.7 — Локальный перевод Argos Translate | не начат | | |
 | 8 — Упаковка PyInstaller | не начат | | |
 | 9 — Проверка в Tabletop Simulator | не начат | | |
 
@@ -103,11 +104,20 @@
 - [x] 7.6.9 Фиксация ограничений Q8/Q9/Q10 и итоговая проверка `pytest`/`ruff` — 2026-12-22
 - [x] 7.6.10 Ротация лога: `RotatingFileHandler` с `LOG_MAX_BYTES = 5 МБ` и `LOG_BACKUP_COUNT = 1`, тесты `tests/core/test_logging_setup.py` — 2026-12-22
 
+### Этап 7.7 — Локальный перевод Argos Translate
+
+- [ ] 7.7.1 Удалить `core/translate/google.py` и зависимость `deep-translator`, обновить `PROVIDER_LABELS`, `create_provider`, настройки и тесты
+- [ ] 7.7.2 Добавить `ctranslate2` + `sentencepiece`, реализовать `core/translate/argos.py` без `argostranslate`, `translate_batch`, настраиваемая пара в `Config`
+- [ ] 7.7.3 Добавить таблицу `text_translations` в `core/cache.py` и текстовый кэш в конвейере
+- [ ] 7.7.4 Добавить статус Q19 «Локальный перевод недоступен» и маппинг ошибок модели
+- [ ] 7.7.5 Включить модель en → ru в one-folder поставку, проверить лицензию, атрибуцию и прирост размера не более +300 МБ
+- [ ] 7.7.6 Тесты провайдера с заглушкой модели, кэша и статусов; ручная офлайн-проверка поставки на Windows
+
 ### Этап 8 — Упаковка PyInstaller
 
-- [ ] 8.1 Spec-файл one-folder: шрифт, модели RapidOCR, исключения Qt
-- [ ] 8.2 Сборка `dist/babylonian_eye/`, проверка `config.toml`, `cache/`, лога рядом с `.exe`
-- [ ] 8.3 Проверка `.exe` на Windows, DPI и несколько мониторов
+- [ ] 8.1 Spec-файл one-folder: шрифт, модели RapidOCR, модель Argos Translate, `ctranslate2` и `sentencepiece`, исключения Qt
+- [ ] 8.2 Сборка `dist/babylonian_eye/`, проверка `config.toml`, `cache/`, лога рядом с `.exe` и прироста размера не более +300 МБ
+- [ ] 8.3 Проверка `.exe` на Windows, локального перевода без сети, DPI и нескольких мониторов
 
 ### Этап 9 — Проверка в Tabletop Simulator
 
@@ -164,3 +174,4 @@
 | 2026-12-22 | Этап 7.6.10 | Проведён опрос ADR-0004 (Q1–Q4), создан `agent/adr/0004-log-rotation.md`; требование добавлено в `docs/ADR.md`, задача — в `agent/PLAN.md`; `logging_setup.py` переведён на `RotatingFileHandler` с `LOG_MAX_BYTES = 5 МБ` и `LOG_BACKUP_COUNT = 1` из `core/constants.py`; добавлен `tests/core/test_logging_setup.py` (ротация, параметры обработчика, идемпотентность) | `uv run pytest`: 172 passed, 2 skipped; `uv run ruff check` и `uv run ruff format --check` по изменённым файлам без замечаний |
 | 2026-12-22 | Уменьшение лимитов кэша и лога | В `core/constants.py` значения `DEFAULT_MAX_BYTES` уменьшено с 200 МБ до 100 МБ, `LOG_MAX_BYTES` — с 5 МБ до 1 МБ; обновлены `docs/ADR.md` (ADR-0001/Q17, ADR-0004/Q1–Q2), журналы `agent/adr/0001-requirements.md` и `agent/adr/0004-log-rotation.md` (раздел «Поправки»), `agent/PLAN.md` | `uv run pytest` и `ruff check` по изменённым файлам |
 | 2026-12-23 | Модель прямоугольника блока | Проведён опрос ADR-0005 (Q1–Q5), создан `agent/adr/0005-rect-model.md`; добавлен `Rect(NamedTuple)` в `core/models.py`, использован в `core/ocr.py`, `core/render.py`, `core/cache.py` и тестах; обновлены `docs/ADR.md`, `agent/PLAN.md`, `agent/adr/README.md` | `uv run pytest`: 172 passed, 2 skipped; `uv run ruff check` и `uv run ruff format --check` по изменённым файлам без замечаний |
+| 2026-12-23 | Опрос ADR-0006 | Проведён опрос Q1–Q11, Q13 (Q6 и Q12 закрыты Q1 A), создан `agent/adr/0006-local-translation.md`; решения перенесены в `docs/ADR.md` как ADR-0006/Q1–Q11, Q13; обновлены поправки `agent/adr/0001-requirements.md`, `agent/adr/README.md`, добавлен этап 7.7 в `agent/PLAN.md` и `agent/PROGRESS.md` | Документы обновлены, код не изменялся |

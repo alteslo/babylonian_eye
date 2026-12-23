@@ -37,7 +37,7 @@ babylonian_eye/ (корень репозитория)
 │   │   ├── logging_setup.py     # логирование в файл
 │   │   └── translate/
 │   │       ├── __init__.py      # интерфейс провайдера, классы ошибок
-│   │       ├── google.py        # Google через deep-translator
+│   │       ├── argos.py         # Argos Translate через ctranslate2 + sentencepiece
 │   │       └── openai_compat.py # OpenAI-совместимый API через httpx
 │   ├── pipeline/
 │   │   ├── __init__.py
@@ -212,13 +212,28 @@ babylonian_eye/ (корень репозитория)
 
 Критерий приёмки: каждое исправление покрыто юнит-тестом; автоматические проверки без замечаний; ручная проверка на Windows выполнена; расхождения с Q1–Q21 устранены или зафиксированы как принятые ограничения.
 
+## Этап 7.7 — Локальный перевод Argos Translate
+
+Цель: заменить Google Translate локальным переводом Argos Translate без сети и без ключа. Решения зафиксированы в `agent/adr/0006-local-translation.md` (ADR-0006/Q1–Q11, Q13).
+
+- 7.7.1 Удалить `babylonian_eye/core/translate/google.py` и зависимость `deep-translator`; обновить `PROVIDER_LABELS`, `create_provider`, окно настроек и тесты провайдеров (ADR-0006/Q1, Q6).
+- 7.7.2 Добавить зависимости `ctranslate2>=4.9.4` и `sentencepiece>=0.2.3`; реализовать `babylonian_eye/core/translate/argos.py` без пакета `argostranslate`: загрузка модели CTranslate2 из каталога данных, перевод всех блоков одним `translate_batch`, запасной путь по одному блоку; настраиваемая пара языков в `Config` (по умолчанию en → ru) (ADR-0006/Q2, Q3, Q4, Q7).
+- 7.7.3 Добавить в `core/cache.py` таблицу `text_translations` (ключ — провайдер, пара языков, текст) и использовать текстовый кэш в конвейере; в модель отправлять только промахи (ADR-0006/Q8).
+- 7.7.4 Добавить статус Q19 «Локальный перевод недоступен» в `pipeline/statuses.py` и ветку в `status_for_error_kind` для ошибок отсутствия/загрузки модели; обновить `docs/ADR.md` (ADR-0006/Q9).
+- 7.7.5 Включить модель en → ru в one-folder поставку по относительному пути рядом с `.exe`; проверить лицензию модели и добавить атрибуцию в документацию поставки; контролировать прирост размера не более +300 МБ (ADR-0006/Q5, Q10, Q13).
+- 7.7.6 Добавить тесты провайдера с заглушкой модели, кэша, статусов и `create_provider`; выполнить ручную офлайн-проверку собранной поставки на Windows (ADR-0006/Q11).
+
+Проверка: `uv run pytest`; `uv run ruff check`; `uv run ruff format --check`; ручная офлайн-проверка поставки на Windows.
+
+Критерий приёмки: перевод en → ru работает без сети из поставки; `argos` — провайдер по умолчанию; Google Translate и `deep-translator` отсутствуют; прирост поставки не более +300 МБ; тесты провайдера, кэша и статусов проходят.
+
 ## Этап 8 — Упаковка PyInstaller
 
 Цель: portable-папка, работающая без Python.
 
-- 8.1 Подготовить spec-файл PyInstaller one-folder: включить `assets/NotoSans-Regular.ttf`, модели RapidOCR, исключить неиспользуемые модули Qt.
-- 8.2 Собрать папку `dist/babylonian_eye/`; проверить, что `config.toml`, `cache/` и лог создаются рядом с `.exe`.
-- 8.3 Проверить на Windows: запуск без Python, трей, хоткеи, OCR, перевод, кэш, работа с несколькими мониторами и масштабом DPI 125–150%.
+- 8.1 Подготовить spec-файл PyInstaller one-folder: включить `assets/NotoSans-Regular.ttf`, модели RapidOCR, модель Argos Translate, библиотеки `ctranslate2` и `sentencepiece`; исключить неиспользуемые модули Qt.
+- 8.2 Собрать папку `dist/babylonian_eye/`; проверить, что `config.toml`, `cache/` и лог создаются рядом с `.exe`, а прирост размера поставки не превышает +300 МБ (ADR-0006/Q13).
+- 8.3 Проверить на Windows: запуск без Python, трей, хоткеи, OCR, локальный перевод без сети, кэш, работа с несколькими мониторами и масштабом DPI 125–150%.
 
 Проверка: ручной запуск `.exe` на Windows; `uv run pytest`.
 
